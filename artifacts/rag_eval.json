@@ -1,0 +1,388 @@
+{
+  "seed": 42,
+  "embedding_model": "all-MiniLM-L6-v2",
+  "index_corpus_size": 1600,
+  "heldout_query_size": 400,
+  "llm_sample_size": 10,
+  "results": [
+    {
+      "config": "R0_no_retrieval",
+      "top_k": 0,
+      "num_retrieval_queries": 400,
+      "precision_at_k": null,
+      "mean_similarity": null,
+      "num_llm_queries": 10,
+      "llm_available_rate": 1.0,
+      "grounding_pass_rate": 1.0,
+      "grounding_samples": [
+        {
+          "case_id": "EVT-100345",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning (Normal)**  \n- **Low traffic volume**: 417\u202fbytes over 72\u202fs is minimal.  \n- **Short connection duration**: 72\u202fs is typical for routine UDP exchanges.  \n- ",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101196",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning (Normal)**  \n\n- **Network traffic volume**: 1,003\u202fbytes is modest for a single connection.  \n- **Connection duration**: 191.53\u202fseconds is within typical ",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101308",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning**\n\nThe event was labeled **\u201cNormal.\u201d**  \nBased on the supplied query features, the characteristics of this traffic fall within typical, non\u2011malicious ran",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100885",
+          "status": "available",
+          "explanation_preview": "**Classification:** Normal  \n**Reasoning (based solely on the provided query features):**  \n- **Network traffic**: 4,931\u202fbytes over a 153\u2011second session is modest and typical for r",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100139",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning**\n\nThe event was labeled **\u201cNormal.\u201d**  \nBased on the supplied query features, the characteristics of this activity align with typical, non\u2011malicious beh",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100156",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning (Attack)**  \n\n- **High outbound activity** \u2013 8 outbound connections in a short 11.38\u2011second window.  \n- **Multiple ports** \u2013 6 unique ports contacted, in",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101988",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning (Attack)**  \n\n- **Long connection duration (3223\u202fs)** and **high outbound connections (11)** suggest sustained activity that is atypical for normal traff",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100369",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning**\n\nThe event was labeled **\u201cAttack\u201d** because the combination of its observable attributes aligns with typical indicators of malicious activity:\n\n| Featu",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101393",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning (Normal)**  \n\n- **Network traffic volume**: 5,915\u202fbytes is modest for a single connection.  \n- **Connection duration**: 185\u202fseconds is within typical use",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100485",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning**\n\nThe event was labeled **\u201cNormal.\u201d**  \nBased on the supplied query features, the characteristics of this activity fall within typical, non\u2011malicious ra",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        }
+      ]
+    },
+    {
+      "config": "R1_top3",
+      "top_k": 3,
+      "num_retrieval_queries": 400,
+      "precision_at_k": 0.5841666666666666,
+      "mean_similarity": 0.9964904696742694,
+      "num_llm_queries": 10,
+      "llm_available_rate": 0.8,
+      "grounding_pass_rate": 1.0,
+      "grounding_samples": [
+        {
+          "case_id": "EVT-100345",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning \u2013 \u201cNormal\u201d**\n\nThe event was labeled \u201cNormal\u201d because its feature profile closely matches several historical cases that were also judged \u201cNormal.\u201d  \nBelow",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101196",
+          "status": "unavailable",
+          "explanation_preview": "Explanation unavailable: LLM returned an empty response.",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101308",
+          "status": "available",
+          "explanation_preview": "**Why the event was classified as \u201cNormal\u201d**\n\n| Feature | Query value | Similar case(s) that were *Normal* | Similar case(s) that were *Attack* |\n|---------|-------------|---------",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100885",
+          "status": "available",
+          "explanation_preview": "**Classification rationale (Normal)**  \n\nThe event was classified as **Normal** because the most similar historical case in the evidence set is a confirmed normal event, and the qu",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100139",
+          "status": "available",
+          "explanation_preview": "**Classification rationale \u2013 \u201cNormal\u201d**\n\nThe event was labeled \u201cNormal\u201d because its feature profile is almost identical to several historical cases that were also judged normal.  \n",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100156",
+          "status": "available",
+          "explanation_preview": "**Classification rationale (based solely on the evidence you provided)**  \n\n| Feature | Query value | Closest historical case(s) | Key differences |\n|---------|-------------|------",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101988",
+          "status": "available",
+          "explanation_preview": "**Classification rationale (based solely on the evidence provided)**  \n\n| Feature | Query value | EVT\u2011101147 (Normal) | EVT\u2011100494 (Normal) | EVT\u2011101828 (Attack) |\n|---------|-----",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100369",
+          "status": "unavailable",
+          "explanation_preview": "Explanation unavailable: LLM returned an empty response.",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101393",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning \u2013 \u201cNormal\u201d**\n\nThe event was classified as **Normal** because its feature profile is almost identical to several historical events that were also judged \u201c",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100485",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning \u2013 \u201cNormal\u201d**\n\nThe event was labeled \u201cNormal\u201d because its feature profile is almost identical to several historical events that were also judged normal. T",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        }
+      ]
+    },
+    {
+      "config": "R2_top5",
+      "top_k": 5,
+      "num_retrieval_queries": 400,
+      "precision_at_k": 0.5915,
+      "mean_similarity": 0.9963302288353444,
+      "num_llm_queries": 10,
+      "llm_available_rate": 0.9,
+      "grounding_pass_rate": 1.0,
+      "grounding_samples": [
+        {
+          "case_id": "EVT-100345",
+          "status": "available",
+          "explanation_preview": "**Why the event was classified as \u201cNormal\u201d**\n\n| Reason | Evidence from the retrieved cases |\n|--------|-----------------------------------|\n| **Very high similarity to known normal",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101196",
+          "status": "available",
+          "explanation_preview": "**Classification rationale (Normal)**  \n\nThe event was labeled \u201cNormal\u201d because its feature profile is overwhelmingly similar to a set of historical events that were also judged \u201cN",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101308",
+          "status": "available",
+          "explanation_preview": "**Classification rationale (Normal)**  \n\nThe event was compared against five historical cases that had the highest similarity (\u2248\u202f0.997).  \nAll five cases share the same protocol (U",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100885",
+          "status": "available",
+          "explanation_preview": "**Why the event was classified as \u201cNormal\u201d**\n\n| Reason | Evidence from the retrieved cases |\n|--------|-----------------------------------|\n| **High similarity to known normal even",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [
+            "0.998",
+            "0.9978"
+          ],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100139",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning \u2013 \u201cNormal\u201d**\n\nThe event was labeled \u201cNormal\u201d because its feature profile is overwhelmingly similar to a set of historical events that were also judged to",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100156",
+          "status": "available",
+          "explanation_preview": "**Why the event was labeled \u201cAttack\u201d**\n\n| Feature | Query value | Closest historical case (case_id) | Historical value | Comment |\n|---------|-------------|------------------------",
+          "cited_case_ids": [
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961",
+            "EVT-100961"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101988",
+          "status": "available",
+          "explanation_preview": "**Why the event was classified as \u201cAttack\u201d**\n\n| Feature | Query value | Closest attack\u2011case match | Attack\u2011case value | Similarity |\n|---------|-------------|----------------------",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100369",
+          "status": "unavailable",
+          "explanation_preview": "Explanation unavailable: LLM returned an empty response.",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-101393",
+          "status": "available",
+          "explanation_preview": "**Classification Reasoning \u2013 \u201cNormal\u201d**\n\nThe event was labeled \u201cNormal\u201d because its feature profile is overwhelmingly similar to historical events that were also judged normal, and",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "EVT-100485",
+          "status": "available",
+          "explanation_preview": "**Why the event was classified as \u201cNormal\u201d**\n\n| Feature | New event | Similar normal cases (high\u2011similarity) | Similar attack case |\n|---------|-----------|------------------------",
+          "cited_case_ids": [],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,520 @@
+{
+  "model_key": "xgb_unbalanced",
+  "chosen_method": "isotonic",
+  "selection_rule": "Minimum validation Brier score (tie-break: minimum validation ECE)",
+  "methods": [
+    {
+      "method": "raw",
+      "val_brier_score": 0.06727003152916607,
+      "val_ece": 0.01093849672174353,
+      "val_reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.1,
+          "bin_center": 0.05,
+          "count": 2368,
+          "mean_predicted_prob": 0.0016284803313455257,
+          "fraction_positives": 0.0021114864864864866
+        },
+        {
+          "bin_lower": 0.1,
+          "bin_upper": 0.2,
+          "bin_center": 0.15,
+          "count": 234,
+          "mean_predicted_prob": 0.15554959368374613,
+          "fraction_positives": 0.20512820512820512
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.3,
+          "bin_center": 0.25,
+          "count": 262,
+          "mean_predicted_prob": 0.24729242431753465,
+          "fraction_positives": 0.21374045801526717
+        },
+        {
+          "bin_lower": 0.3,
+          "bin_upper": 0.4,
+          "bin_center": 0.35,
+          "count": 209,
+          "mean_predicted_prob": 0.3501822410873249,
+          "fraction_positives": 0.3492822966507177
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.5,
+          "bin_center": 0.45,
+          "count": 250,
+          "mean_predicted_prob": 0.4479064878225327,
+          "fraction_positives": 0.396
+        },
+        {
+          "bin_lower": 0.5,
+          "bin_upper": 0.6,
+          "bin_center": 0.55,
+          "count": 230,
+          "mean_predicted_prob": 0.5479518576808597,
+          "fraction_positives": 0.5521739130434783
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.7,
+          "bin_center": 0.65,
+          "count": 161,
+          "mean_predicted_prob": 0.6508677209386174,
+          "fraction_positives": 0.6459627329192547
+        },
+        {
+          "bin_lower": 0.7,
+          "bin_upper": 0.8,
+          "bin_center": 0.75,
+          "count": 189,
+          "mean_predicted_prob": 0.7568168053551326,
+          "fraction_positives": 0.7301587301587301
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.9,
+          "bin_center": 0.85,
+          "count": 295,
+          "mean_predicted_prob": 0.8557060078039007,
+          "fraction_positives": 0.7932203389830509
+        },
+        {
+          "bin_lower": 0.9,
+          "bin_upper": 1.0,
+          "bin_center": 0.95,
+          "count": 1802,
+          "mean_predicted_prob": 0.9807446854360625,
+          "fraction_positives": 0.983906770255272
+        }
+      ],
+      "test_brier_score": 0.06584533435847009,
+      "test_ece": 0.015046134600367935,
+      "test_reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.1,
+          "bin_center": 0.05,
+          "count": 2424,
+          "mean_predicted_prob": 0.0015625127672293836,
+          "fraction_positives": 0.0020627062706270625
+        },
+        {
+          "bin_lower": 0.1,
+          "bin_upper": 0.2,
+          "bin_center": 0.15,
+          "count": 221,
+          "mean_predicted_prob": 0.15900549744319054,
+          "fraction_positives": 0.2081447963800905
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.3,
+          "bin_center": 0.25,
+          "count": 257,
+          "mean_predicted_prob": 0.2465680505978922,
+          "fraction_positives": 0.26459143968871596
+        },
+        {
+          "bin_lower": 0.3,
+          "bin_upper": 0.4,
+          "bin_center": 0.35,
+          "count": 269,
+          "mean_predicted_prob": 0.34990839000971347,
+          "fraction_positives": 0.4200743494423792
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.5,
+          "bin_center": 0.45,
+          "count": 210,
+          "mean_predicted_prob": 0.44974307247570583,
+          "fraction_positives": 0.4238095238095238
+        },
+        {
+          "bin_lower": 0.5,
+          "bin_upper": 0.6,
+          "bin_center": 0.55,
+          "count": 192,
+          "mean_predicted_prob": 0.5543712091942629,
+          "fraction_positives": 0.515625
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.7,
+          "bin_center": 0.65,
+          "count": 157,
+          "mean_predicted_prob": 0.6490204402595569,
+          "fraction_positives": 0.6114649681528662
+        },
+        {
+          "bin_lower": 0.7,
+          "bin_upper": 0.8,
+          "bin_center": 0.75,
+          "count": 180,
+          "mean_predicted_prob": 0.7511449641651577,
+          "fraction_positives": 0.6555555555555556
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.9,
+          "bin_center": 0.85,
+          "count": 281,
+          "mean_predicted_prob": 0.8560299137308929,
+          "fraction_positives": 0.8362989323843416
+        },
+        {
+          "bin_lower": 0.9,
+          "bin_upper": 1.0,
+          "bin_center": 0.95,
+          "count": 1809,
+          "mean_predicted_prob": 0.9805606005599052,
+          "fraction_positives": 0.9878385848535103
+        }
+      ]
+    },
+    {
+      "method": "platt",
+      "val_brier_score": 0.06715171121463484,
+      "val_ece": 0.012821167061661247,
+      "val_reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.1,
+          "bin_center": 0.05,
+          "count": 2366,
+          "mean_predicted_prob": 0.0016582522214556757,
+          "fraction_positives": 0.002113271344040575
+        },
+        {
+          "bin_lower": 0.1,
+          "bin_upper": 0.2,
+          "bin_center": 0.15,
+          "count": 239,
+          "mean_predicted_prob": 0.15558616097330888,
+          "fraction_positives": 0.200836820083682
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.3,
+          "bin_center": 0.25,
+          "count": 273,
+          "mean_predicted_prob": 0.2467534056920365,
+          "fraction_positives": 0.2087912087912088
+        },
+        {
+          "bin_lower": 0.3,
+          "bin_upper": 0.4,
+          "bin_center": 0.35,
+          "count": 223,
+          "mean_predicted_prob": 0.3511881596941708,
+          "fraction_positives": 0.3811659192825112
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.5,
+          "bin_center": 0.45,
+          "count": 264,
+          "mean_predicted_prob": 0.44860132157132665,
+          "fraction_positives": 0.4053030303030303
+        },
+        {
+          "bin_lower": 0.5,
+          "bin_upper": 0.6,
+          "bin_center": 0.55,
+          "count": 216,
+          "mean_predicted_prob": 0.5470264459097712,
+          "fraction_positives": 0.5740740740740741
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.7,
+          "bin_center": 0.65,
+          "count": 156,
+          "mean_predicted_prob": 0.6483870079177315,
+          "fraction_positives": 0.6602564102564102
+        },
+        {
+          "bin_lower": 0.7,
+          "bin_upper": 0.8,
+          "bin_center": 0.75,
+          "count": 201,
+          "mean_predicted_prob": 0.7526198975221985,
+          "fraction_positives": 0.736318407960199
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.9,
+          "bin_center": 0.85,
+          "count": 305,
+          "mean_predicted_prob": 0.853872657903987,
+          "fraction_positives": 0.8098360655737705
+        },
+        {
+          "bin_lower": 0.9,
+          "bin_upper": 1.0,
+          "bin_center": 0.95,
+          "count": 1757,
+          "mean_predicted_prob": 0.9794226658790011,
+          "fraction_positives": 0.9863403528742174
+        }
+      ],
+      "test_brier_score": 0.06575194970209983,
+      "test_ece": 0.014345807760172982,
+      "test_reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.1,
+          "bin_center": 0.05,
+          "count": 2422,
+          "mean_predicted_prob": 0.0015997212754355035,
+          "fraction_positives": 0.0016515276630883566
+        },
+        {
+          "bin_lower": 0.1,
+          "bin_upper": 0.2,
+          "bin_center": 0.15,
+          "count": 233,
+          "mean_predicted_prob": 0.16006386443234985,
+          "fraction_positives": 0.21030042918454936
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.3,
+          "bin_center": 0.25,
+          "count": 267,
+          "mean_predicted_prob": 0.24855222919876346,
+          "fraction_positives": 0.26591760299625467
+        },
+        {
+          "bin_lower": 0.3,
+          "bin_upper": 0.4,
+          "bin_center": 0.35,
+          "count": 271,
+          "mean_predicted_prob": 0.349014035122182,
+          "fraction_positives": 0.4354243542435424
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.5,
+          "bin_center": 0.45,
+          "count": 205,
+          "mean_predicted_prob": 0.4461918843982777,
+          "fraction_positives": 0.4195121951219512
+        },
+        {
+          "bin_lower": 0.5,
+          "bin_upper": 0.6,
+          "bin_center": 0.55,
+          "count": 203,
+          "mean_predicted_prob": 0.5488803367612387,
+          "fraction_positives": 0.5123152709359606
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.7,
+          "bin_center": 0.65,
+          "count": 157,
+          "mean_predicted_prob": 0.6482140693380855,
+          "fraction_positives": 0.6369426751592356
+        },
+        {
+          "bin_lower": 0.7,
+          "bin_upper": 0.8,
+          "bin_center": 0.75,
+          "count": 192,
+          "mean_predicted_prob": 0.7509683270125684,
+          "fraction_positives": 0.703125
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.9,
+          "bin_center": 0.85,
+          "count": 287,
+          "mean_predicted_prob": 0.8560917487874824,
+          "fraction_positives": 0.8466898954703833
+        },
+        {
+          "bin_lower": 0.9,
+          "bin_upper": 1.0,
+          "bin_center": 0.95,
+          "count": 1763,
+          "mean_predicted_prob": 0.9792146362005768,
+          "fraction_positives": 0.9903573454339194
+        }
+      ]
+    },
+    {
+      "method": "isotonic",
+      "val_brier_score": 0.06593889743089676,
+      "val_ece": 6.66792121676946e-05,
+      "val_reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.1,
+          "bin_center": 0.05,
+          "count": 2345,
+          "mean_predicted_prob": 0.0004264392191544175,
+          "fraction_positives": 0.00042643923240938164
+        },
+        {
+          "bin_lower": 0.1,
+          "bin_upper": 0.2,
+          "bin_center": 0.15,
+          "count": 129,
+          "mean_predicted_prob": 0.14108528196811676,
+          "fraction_positives": 0.13953488372093023
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.3,
+          "bin_center": 0.25,
+          "count": 405,
+          "mean_predicted_prob": 0.22419753670692444,
+          "fraction_positives": 0.22469135802469137
+        },
+        {
+          "bin_lower": 0.3,
+          "bin_upper": 0.4,
+          "bin_center": 0.35,
+          "count": 260,
+          "mean_predicted_prob": 0.36538460850715637,
+          "fraction_positives": 0.36538461538461536
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.5,
+          "bin_center": 0.45,
+          "count": 200,
+          "mean_predicted_prob": 0.4099999964237213,
+          "fraction_positives": 0.41
+        },
+        {
+          "bin_lower": 0.5,
+          "bin_upper": 0.6,
+          "bin_center": 0.55,
+          "count": 205,
+          "mean_predicted_prob": 0.5560975074768066,
+          "fraction_positives": 0.5560975609756098
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.7,
+          "bin_center": 0.65,
+          "count": 220,
+          "mean_predicted_prob": 0.6590907573699951,
+          "fraction_positives": 0.6590909090909091
+        },
+        {
+          "bin_lower": 0.7,
+          "bin_upper": 0.8,
+          "bin_center": 0.75,
+          "count": 193,
+          "mean_predicted_prob": 0.7202072739601135,
+          "fraction_positives": 0.7202072538860104
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.9,
+          "bin_center": 0.85,
+          "count": 267,
+          "mean_predicted_prob": 0.8239700794219971,
+          "fraction_positives": 0.8239700374531835
+        },
+        {
+          "bin_lower": 0.9,
+          "bin_upper": 1.0,
+          "bin_center": 0.95,
+          "count": 1776,
+          "mean_predicted_prob": 0.9864864945411682,
+          "fraction_positives": 0.9864864864864865
+        }
+      ],
+      "test_brier_score": 0.06567806005477905,
+      "test_ece": 0.012494316306343544,
+      "test_reliability_bins": [
+        {
+          "bin_lower": 0.0,
+          "bin_upper": 0.1,
+          "bin_center": 0.05,
+          "count": 2405,
+          "mean_predicted_prob": 0.0005141214351169765,
+          "fraction_positives": 0.0004158004158004158
+        },
+        {
+          "bin_lower": 0.1,
+          "bin_upper": 0.2,
+          "bin_center": 0.15,
+          "count": 112,
+          "mean_predicted_prob": 0.14047503471374512,
+          "fraction_positives": 0.14285714285714285
+        },
+        {
+          "bin_lower": 0.2,
+          "bin_upper": 0.3,
+          "bin_center": 0.25,
+          "count": 405,
+          "mean_predicted_prob": 0.22531898319721222,
+          "fraction_positives": 0.2641975308641975
+        },
+        {
+          "bin_lower": 0.3,
+          "bin_upper": 0.4,
+          "bin_center": 0.35,
+          "count": 293,
+          "mean_predicted_prob": 0.3630126714706421,
+          "fraction_positives": 0.4232081911262799
+        },
+        {
+          "bin_lower": 0.4,
+          "bin_upper": 0.5,
+          "bin_center": 0.45,
+          "count": 172,
+          "mean_predicted_prob": 0.4095345437526703,
+          "fraction_positives": 0.4418604651162791
+        },
+        {
+          "bin_lower": 0.5,
+          "bin_upper": 0.6,
+          "bin_center": 0.55,
+          "count": 179,
+          "mean_predicted_prob": 0.5630616545677185,
+          "fraction_positives": 0.5083798882681564
+        },
+        {
+          "bin_lower": 0.6,
+          "bin_upper": 0.7,
+          "bin_center": 0.65,
+          "count": 225,
+          "mean_predicted_prob": 0.6605608463287354,
+          "fraction_positives": 0.6044444444444445
+        },
+        {
+          "bin_lower": 0.7,
+          "bin_upper": 0.8,
+          "bin_center": 0.75,
+          "count": 174,
+          "mean_predicted_prob": 0.7205926179885864,
+          "fraction_positives": 0.7471264367816092
+        },
+        {
+          "bin_lower": 0.8,
+          "bin_upper": 0.9,
+          "bin_center": 0.85,
+          "count": 250,
+          "mean_predicted_prob": 0.8235151767730713,
+          "fraction_positives": 0.828
+        },
+        {
+          "bin_lower": 0.9,
+          "bin_upper": 1.0,
+          "bin_center": 0.95,
+          "count": 1785,
+          "mean_predicted_prob": 0.9863489270210266,
+          "fraction_positives": 0.9904761904761905
+        }
+      ]
+    }
+  ]
+}

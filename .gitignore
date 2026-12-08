@@ -1,0 +1,30 @@
+# ─── Secrets — NEVER commit these ───
+.env
+.env.*
+!.env.example
+
+# ─── Python ───
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+
+# ─── Frontend (Node/Vite) ───
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ─── Trained model artifacts (large binary files — optional, see note below) ───
+*.joblib
+
+# ─── Raw external dataset CSVs (regenerated via scripts/prepare_unsw_nb15.py) ───
+data/unsw_nb15/raw/
+
+# ─── OS/editor junk ───
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

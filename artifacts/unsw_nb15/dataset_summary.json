@@ -1,0 +1,226 @@
+{
+  "seed": 42,
+  "raw_combined_rows": 257673,
+  "raw_files": {
+    "train_csv": 82332,
+    "test_csv": 175341
+  },
+  "raw_null_counts": {},
+  "service_dash_placeholder_count": 141321,
+  "raw_attack_cat_counts": {
+    "Normal": 93000,
+    "Generic": 58871,
+    "Exploits": 44525,
+    "Fuzzers": 24246,
+    "DoS": 16353,
+    "Reconnaissance": 13987,
+    "Analysis": 2677,
+    "Backdoor": 2329,
+    "Shellcode": 1511,
+    "Worms": 174
+  },
+  "deduplicated_rows": 153684,
+  "duplicates_removed": 103989,
+  "subsampled_rows": 40000,
+  "splits": {
+    "train": {
+      "rows": 28000,
+      "label_0": 15604,
+      "label_1": 12396
+    },
+    "val": {
+      "rows": 6000,
+      "label_0": 3343,
+      "label_1": 2657
+    },
+    "test": {
+      "rows": 6000,
+      "label_0": 3344,
+      "label_1": 2656
+    }
+  },
+  "train_ranked_features": [
+    {
+      "feature": "sttl",
+      "importance": 0.09023178331509353
+    },
+    {
+      "feature": "ct_state_ttl",
+      "importance": 0.0729725933458484
+    },
+    {
+      "feature": "tcprtt",
+      "importance": 0.051822592196134866
+    },
+    {
+      "feature": "dttl",
+      "importance": 0.0504688931962844
+    },
+    {
+      "feature": "ct_srv_dst",
+      "importance": 0.04545855907057567
+    },
+    {
+      "feature": "ackdat",
+      "importance": 0.045156328108266496
+    },
+    {
+      "feature": "dload",
+      "importance": 0.0440574839221994
+    },
+    {
+      "feature": "ct_dst_src_ltm",
+      "importance": 0.04399827785143421
+    },
+    {
+      "feature": "synack",
+      "importance": 0.04217301084043325
+    },
+    {
+      "feature": "dinpkt",
+      "importance": 0.03534763145739929
+    },
+    {
+      "feature": "sbytes",
+      "importance": 0.033662862669707194
+    },
+    {
+      "feature": "rate",
+      "importance": 0.031827628815351984
+    },
+    {
+      "feature": "smean",
+      "importance": 0.03164935427240331
+    },
+    {
+      "feature": "state",
+      "importance": 0.029618260961700366
+    },
+    {
+      "feature": "ct_srv_src",
+      "importance": 0.029349366510747776
+    },
+    {
+      "feature": "dur",
+      "importance": 0.027574558284455965
+    },
+    {
+      "feature": "sload",
+      "importance": 0.027049321586602552
+    },
+    {
+      "feature": "dmean",
+      "importance": 0.025192874599257377
+    },
+    {
+      "feature": "sinpkt",
+      "importance": 0.024669866622198923
+    },
+    {
+      "feature": "djit",
+      "importance": 0.02413092154264449
+    },
+    {
+      "feature": "dbytes",
+      "importance": 0.02321886660537258
+    },
+    {
+      "feature": "sjit",
+      "importance": 0.020653740036269533
+    },
+    {
+      "feature": "dpkts",
+      "importance": 0.018059656174634817
+    },
+    {
+      "feature": "service",
+      "importance": 0.017746199959600653
+    },
+    {
+      "feature": "ct_dst_ltm",
+      "importance": 0.0157137505460992
+    },
+    {
+      "feature": "dtcpb",
+      "importance": 0.011813424138836638
+    },
+    {
+      "feature": "stcpb",
+      "importance": 0.011761348595819558
+    },
+    {
+      "feature": "ct_src_ltm",
+      "importance": 0.011333618978672386
+    },
+    {
+      "feature": "sloss",
+      "importance": 0.010862537237661304
+    },
+    {
+      "feature": "spkts",
+      "importance": 0.010702981090897094
+    },
+    {
+      "feature": "dloss",
+      "importance": 0.008719995771260095
+    },
+    {
+      "feature": "ct_dst_sport_ltm",
+      "importance": 0.007542297778599428
+    },
+    {
+      "feature": "ct_src_dport_ltm",
+      "importance": 0.007288911574755044
+    },
+    {
+      "feature": "proto",
+      "importance": 0.006498710119770055
+    },
+    {
+      "feature": "response_body_len",
+      "importance": 0.003993554587806262
+    },
+    {
+      "feature": "swin",
+      "importance": 0.002334465199201087
+    },
+    {
+      "feature": "ct_flw_http_mthd",
+      "importance": 0.002232018400905537
+    },
+    {
+      "feature": "trans_depth",
+      "importance": 0.0016465566673271388
+    },
+    {
+      "feature": "dwin",
+      "importance": 0.0011080322397411825
+    },
+    {
+      "feature": "ct_ftp_cmd",
+      "importance": 0.0001884727083652771
+    },
+    {
+      "feature": "is_ftp_login",
+      "importance": 0.00016869241966591467
+    },
+    {
+      "feature": "is_sm_ips_ports",
+      "importance": 0.0
+    }
+  ],
+  "selected_reduced_features": [
+    "sttl",
+    "ct_state_ttl",
+    "tcprtt",
+    "dttl",
+    "ct_srv_dst",
+    "ackdat",
+    "dload",
+    "ct_dst_src_ltm",
+    "synack",
+    "dinpkt",
+    "sbytes",
+    "rate"
+  ]
+}
