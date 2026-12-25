@@ -40,9 +40,10 @@ jobs:
           pip install -r requirements.txt
           pip install pytest
 
-      - name: Train demo model artifacts if missing
+      - name: Build demo and UNSW model artifacts
         run: |
           python ml_pipeline.py
+          python scripts/run_experiments.py
 
       - name: Run unit & integration tests
         run: |
