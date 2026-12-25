@@ -6,7 +6,7 @@ import json
 import os
 import sys
 import uuid
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 import joblib
 import jwt
@@ -25,7 +25,12 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from trustflow.preprocessing import preprocess_demo_df, transform_unsw_df
-from trustflow.rag import RAGEngine, generate_grounded_explanation, sanitize_json_value
+from trustflow.rag import (
+    RAGEngine,
+    generate_grounded_explanation,
+    load_embedding_model,
+    sanitize_json_value,
+)
 from trustflow.routing import apply_calibrator_probs, route_probability
 from trustflow.schemas import (
     EventFeatures,
@@ -33,6 +38,7 @@ from trustflow.schemas import (
     get_required_columns,
     validate_csv_dataframe,
 )
+from trustflow.seeding import seed_historical_cases
 
 load_dotenv(os.path.join(ROOT_DIR, ".env"))
 
@@ -169,15 +175,32 @@ def _load_unsw_artifacts() -> None:
 
 _load_unsw_artifacts()
 
-# Precompute RAG embedding matrix once at startup
-rag_engine = RAGEngine("all-MiniLM-L6-v2")
+# Precompute separate train-only RAG embedding matrices per dataset
+rag_shared_model = load_embedding_model("all-MiniLM-L6-v2")
+rag_engines: Dict[str, RAGEngine] = {
+    "unsw_nb15": RAGEngine("all-MiniLM-L6-v2", model=rag_shared_model, dataset="unsw_nb15"),
+    "demo": RAGEngine("all-MiniLM-L6-v2", model=rag_shared_model, dataset="demo"),
+}
+rag_engine = rag_engines["unsw_nb15"]
+
+
+def init_rag_engines(target_db: Any = None, force_reseed: bool = False) -> Dict[str, int]:
+    """Ensure train-only historical cases are seeded in MongoDB and load separate RAG matrices."""
+    active_db = target_db if target_db is not None else db
+    seed_historical_cases(active_db, model=rag_shared_model, force_reseed=force_reseed)
+    loaded: Dict[str, int] = {}
+    for ds, engine in rag_engines.items():
+        loaded[ds] = engine.load_from_collection(active_db.historical_cases, dataset=ds)
+    return loaded
+
+
 try:
-    rag_engine.load_from_collection(db.historical_cases)
+    init_rag_engines(db)
 except Exception:
     pass
 
 
-def _get_thresholds(dataset: str = "demo") -> tuple[float, float]:
+def _get_thresholds(dataset: str = "unsw_nb15") -> tuple[float, float]:
     settings = db.settings.find_one({}) or {}
     if dataset == "unsw_nb15" and unsw_artifacts.get("available"):
         default_low = unsw_artifacts["low_threshold"]
@@ -190,7 +213,7 @@ def _get_thresholds(dataset: str = "demo") -> tuple[float, float]:
     return low_t, high_t
 
 
-def _get_top_features(dataset: str = "demo") -> List[Dict[str, Any]]:
+def _get_top_features(dataset: str = "unsw_nb15") -> List[Dict[str, Any]]:
     if dataset == "unsw_nb15" and unsw_artifacts.get("available"):
         fi = unsw_artifacts.get("feature_importances") or {}
         sorted_fi = sorted(fi.items(), key=lambda x: x[1], reverse=True)[:5]
@@ -217,7 +240,7 @@ def _get_top_features(dataset: str = "demo") -> List[Dict[str, Any]]:
 
 def _predict_batch_and_route(
     records: List[Dict[str, Any]],
-    dataset: str = "demo",
+    dataset: str = "unsw_nb15",
 ) -> Dict[str, Any]:
     """Single shared preprocessing + calibration + routing path for single & CSV batch inference."""
     df_raw = pd.DataFrame(records)
@@ -338,7 +361,16 @@ def _create_single_case(record: Dict[str, Any], dataset: str) -> Dict[str, Any]:
     batch_out = _predict_batch_and_route([record], dataset=dataset)
     item = batch_out["items"][0]
 
-    similar_cases, relevance = rag_engine.retrieve(record, top_k=5)
+    engine = rag_engines.get(dataset)
+    if engine is None:
+        raise HTTPException(status_code=400, detail=f"Unsupported dataset: {dataset}")
+    if engine.embedding_matrix is None:
+        try:
+            init_rag_engines(db)
+        except Exception:
+            pass
+
+    similar_cases, relevance = engine.retrieve(record, top_k=5)
     explanation, explanation_status = generate_grounded_explanation(
         prediction=item["predicted_label"],
         evidence=similar_cases,
@@ -377,8 +409,12 @@ def _create_single_case(record: Dict[str, Any], dataset: str) -> Dict[str, Any]:
 
 
 @app.post("/predict")
-def predict_event(data: EventFeatures, user: str = Depends(get_current_user)):
-    return _create_single_case(data.model_dump(), dataset="demo")
+def predict_event(
+    data: Union[UNSWReducedFeatures, EventFeatures],
+    user: str = Depends(get_current_user),
+):
+    dataset = "unsw_nb15" if isinstance(data, UNSWReducedFeatures) else "demo"
+    return _create_single_case(data.model_dump(), dataset=dataset)
 
 
 @app.post("/predict-unsw")
@@ -389,7 +425,7 @@ def predict_unsw_event(data: UNSWReducedFeatures, user: str = Depends(get_curren
 @app.post("/predict-csv")
 async def predict_csv(
     file: UploadFile = File(...),
-    dataset: Literal["demo", "unsw_nb15"] = Query("demo"),
+    dataset: Literal["demo", "unsw_nb15"] = Query("unsw_nb15"),
     persist: bool = Query(False),
     user: str = Depends(get_current_user),
 ):
@@ -568,7 +604,7 @@ def get_evaluation_artifacts(user: str = Depends(get_current_user)):
 def get_settings(user: str = Depends(get_current_user)):
     settings = db.settings.find_one({}, {"_id": 0})
     if not settings:
-        low_t, high_t = _get_thresholds("demo")
+        low_t, high_t = _get_thresholds("unsw_nb15")
         return {"low_threshold": low_t, "high_threshold": high_t}
     return sanitize_json_value(settings)
 

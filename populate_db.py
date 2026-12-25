@@ -1,90 +1,49 @@
-import pandas as pd
-import json
-import math
+"""Seed MongoDB historical_cases per dataset from TRAIN splits only (no val/test leakage)."""
+
+from __future__ import annotations
+
+import argparse
 import os
-import datetime
+import sys
+
 from dotenv import load_dotenv
 from pymongo import MongoClient
-from sentence_transformers import SentenceTransformer
 
-load_dotenv()
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 
-DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trustflow_cybersecurity_event_dataset_2000_full.csv")
+from trustflow.rag import load_embedding_model
+from trustflow.seeding import build_seed_cache, seed_historical_cases
 
-def generate_text_representation(row):
-    # e.g. "failed_login_count: X, unique_ports_contacted: Y, protocol_type: Z, ..."
-    features = [
-        f"network_bytes: {row['network_bytes']}",
-        f"connection_duration_sec: {row['connection_duration_sec']}",
-        f"failed_login_count: {row['failed_login_count']}",
-        f"unique_ports_contacted: {row['unique_ports_contacted']}",
-        f"outbound_connections: {row['outbound_connections']}",
-        f"unusual_login_hour: {row['unusual_login_hour']}",
-        f"payload_size_kb: {row['payload_size_kb']}",
-        f"reputation_score: {row['reputation_score']}",
-        f"previous_incidents: {row['previous_incidents']}",
-        f"connection_frequency: {row['connection_frequency']}",
-        f"protocol_type: {row['protocol_type']}",
-        f"is_foreign_location: {row['is_foreign_location']}"
-    ]
-    return ", ".join(features)
 
-def populate_database():
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed train-only RAG historical cases per dataset.")
+    parser.add_argument("--build-cache", action="store_true", help="Precompute train-only .npz caches without requiring MongoDB.")
+    parser.add_argument("--reseed", action="store_true", help="Clear and re-seed historical_cases in MongoDB.")
+    args = parser.parse_args()
+
+    load_dotenv(os.path.join(ROOT_DIR, ".env"))
+    model = load_embedding_model("all-MiniLM-L6-v2")
+    build_seed_cache(model=model, force=args.reseed)
+
+    if args.build_cache:
+        print("RAG train-only seed caches built successfully.")
+        return
+
     mongo_uri = os.getenv("MONGO_URI")
     if not mongo_uri:
-        print("No MONGO_URI in .env")
+        print("No MONGO_URI in environment; built local cache only.")
         return
-        
+
     client = MongoClient(mongo_uri)
-    db = client.trustflow
-    
-    print("Loading data...")
-    df = pd.read_csv(DATA_FILE)
-    df.drop_duplicates(inplace=True)
-    df.drop_duplicates(subset=['event_id'], keep='first', inplace=True)
-    
-    print("Loading embedding model (all-MiniLM-L6-v2)...")
-    model = SentenceTransformer('all-MiniLM-L6-v2')
-    
-    # Check existing cases
-    existing_count = db.historical_cases.count_documents({})
-    if existing_count > 0:
-        print(f"Database already has {existing_count} cases. Skipping population.")
-        # But we might want to clear and re-populate for development
-        # db.historical_cases.delete_many({})
-        return
-        
-    print(f"Processing {len(df)} rows to generate embeddings...")
-    docs = []
-    
-    texts = df.apply(generate_text_representation, axis=1).tolist()
-    
-    # Compute embeddings in batches
-    print("Computing embeddings...")
-    embeddings = model.encode(texts, batch_size=128, show_progress_bar=True)
-    
-    print("Preparing documents for MongoDB...")
-    for idx, row in df.iterrows():
-        raw_input = row.drop(['event_id', 'attack_label']).to_dict()
-        clean_input = {
-            k: (None if isinstance(v, float) and (math.isnan(v) or math.isinf(v)) else v)
-            for k, v in raw_input.items()
-        }
-        doc = {
-            "case_id": row['event_id'],
-            "input_data": clean_input,
-            "attack_label": int(row['attack_label']),
-            "embedding": [float(x) for x in embeddings[idx]],
-            "human_decision": "Attack" if row['attack_label'] == 1 else "Normal",
-            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
-        }
-        docs.append(doc)
-        
-    print("Inserting into MongoDB...")
-    if docs:
-        db.historical_cases.insert_many(docs)
-        
-    print("Done!")
+    try:
+        db = client.trustflow
+        counts = seed_historical_cases(db, model=model, force_reseed=args.reseed)
+        print("Seeded historical_cases counts (train-only):", counts)
+    finally:
+        client.close()
+
 
 if __name__ == "__main__":
-    populate_database()
+    main()

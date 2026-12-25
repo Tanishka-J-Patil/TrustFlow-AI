@@ -136,10 +136,7 @@ class UnitCoreTests(unittest.TestCase):
                 "embedding": rag.model.encode(["network_bytes: 999999.0, failed_login_count: 40"])[0].tolist(),
             },
         ]
-        local_rag = RAGEngine.__new__(RAGEngine)
-        local_rag.model = rag.model
-        local_rag.embedding_matrix = None
-        local_rag.metadata = []
+        local_rag = RAGEngine(model=rag.model, dataset="demo")
         count = local_rag.load_from_records(sample_records)
         self.assertEqual(count, 2)
         self.assertEqual(local_rag.embedding_matrix.shape[0], 2)
@@ -176,6 +173,7 @@ class IntegrationAPITests(unittest.TestCase):
         cls.test_db = cls.mongo_client["trustflow_test_suite"]
         cls.mongo_client.drop_database("trustflow_test_suite")
         main.db = cls.test_db
+        main.init_rag_engines(cls.test_db)
         cls.client = TestClient(main.app)
 
         # Signup & login

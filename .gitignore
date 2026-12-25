@@ -19,6 +19,7 @@ frontend/.vite/
 
 # ─── Trained model artifacts (large binary files — optional, see note below) ───
 *.joblib
+artifacts/rag_cache/
 
 # ─── Raw external dataset CSVs (regenerated via scripts/prepare_unsw_nb15.py) ───
 data/unsw_nb15/raw/

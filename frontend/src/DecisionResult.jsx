@@ -243,7 +243,10 @@ const DecisionResult = () => {
                     </div>
                     {c.features && (
                       <div className="text-[11px] text-slate-600 font-mono bg-brand-secondary/35 p-2 rounded">
-                        bytes={c.features.network_bytes ?? '—'}, failed={c.features.failed_login_count ?? '—'}, rep={c.features.reputation_score ?? '—'}, proto={c.features.protocol_type ?? '—'}
+                        {Object.entries(c.features)
+                          .slice(0, 5)
+                          .map(([k, v]) => `${k}=${v ?? '—'}`)
+                          .join(', ')}
                       </div>
                     )}
                   </div>

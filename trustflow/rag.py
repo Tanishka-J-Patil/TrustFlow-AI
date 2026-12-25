@@ -40,14 +40,24 @@ def format_features_text(features_dict: Dict[str, Any]) -> str:
     return ", ".join(f"{k}: {v}" for k, v in features_dict.items())
 
 
-class RAGEngine:
-    """Loads historical case embeddings once into a normalized NumPy matrix."""
+def load_embedding_model(model_name: str = "all-MiniLM-L6-v2") -> SentenceTransformer:
+    try:
+        return SentenceTransformer(model_name, local_files_only=True)
+    except Exception:
+        return SentenceTransformer(model_name)
 
-    def __init__(self, model_name: str = "all-MiniLM-L6-v2") -> None:
-        try:
-            self.model = SentenceTransformer(model_name, local_files_only=True)
-        except Exception:
-            self.model = SentenceTransformer(model_name)
+
+class RAGEngine:
+    """Loads historical case embeddings for a single dataset into a normalized NumPy matrix."""
+
+    def __init__(
+        self,
+        model_name: str = "all-MiniLM-L6-v2",
+        model: Optional[SentenceTransformer] = None,
+        dataset: Optional[str] = None,
+    ) -> None:
+        self.model = model if model is not None else load_embedding_model(model_name)
+        self.dataset = dataset
         self.embedding_matrix: Optional[np.ndarray] = None  # shape (N, D), L2-normalized
         self.metadata: List[Dict[str, Any]] = []
 
@@ -60,7 +70,11 @@ class RAGEngine:
 
         embs = []
         meta = []
+        target_ds = getattr(self, "dataset", None)
         for rec in records:
+            rec_ds = rec.get("dataset")
+            if target_ds is not None and rec_ds is not None and rec_ds != target_ds:
+                continue
             emb = np.asarray(rec["embedding"], dtype=np.float32)
             norm = float(np.linalg.norm(emb))
             if norm <= 1e-12:
@@ -68,6 +82,7 @@ class RAGEngine:
             embs.append(emb / norm)
             meta.append({
                 "case_id": rec.get("case_id"),
+                "dataset": rec_ds or target_ds,
                 "features": sanitize_json_value(rec.get("input_data") or rec.get("features") or {}),
                 "attack_label": rec.get("attack_label"),
                 "human_decision": rec.get("human_decision"),
@@ -82,8 +97,23 @@ class RAGEngine:
         self.metadata = meta
         return len(self.metadata)
 
-    def load_from_collection(self, collection: Any) -> int:
-        docs = list(collection.find({}, {"_id": 0, "case_id": 1, "input_data": 1, "attack_label": 1, "human_decision": 1, "embedding": 1}))
+    def load_from_collection(self, collection: Any, dataset: Optional[str] = None) -> int:
+        ds = dataset if dataset is not None else self.dataset
+        query: Dict[str, Any] = {"dataset": ds} if ds is not None else {}
+        docs = list(
+            collection.find(
+                query,
+                {
+                    "_id": 0,
+                    "case_id": 1,
+                    "dataset": 1,
+                    "input_data": 1,
+                    "attack_label": 1,
+                    "human_decision": 1,
+                    "embedding": 1,
+                },
+            )
+        )
         return self.load_from_records(docs)
 
     def retrieve(
@@ -111,6 +141,7 @@ class RAGEngine:
             meta = self.metadata[int(idx)]
             results.append({
                 "case_id": meta["case_id"],
+                "dataset": meta["dataset"],
                 "features": meta["features"],
                 "attack_label": meta["attack_label"],
                 "human_decision": meta["human_decision"],
@@ -216,7 +247,7 @@ def generate_grounded_explanation(
         return f"Explanation unavailable: {type(exc).__name__}", "unavailable"
 
 
-_CASE_ID_RE = re.compile(r"\b(?:EVT-\d+|CASE_[A-Za-z0-9]+)\b")
+_CASE_ID_RE = re.compile(r"\b(?:EVT-\d+|UNSW_TR_\d+|CASE_[A-Za-z0-9]+)\b")
 _SCORE_RE = re.compile(r"(?:similarity(?:\s+score)?(?:\s+of|\s*[:=])?\s*)(0\.\d+|\d{1,3}(?:\.\d+)?%)", re.IGNORECASE)
 _LABEL_RE = re.compile(r"\b(Attack|Normal)\b")
 
@@ -233,26 +264,21 @@ def check_explanation_grounding(
     cited_ids = _CASE_ID_RE.findall(explanation or "")
     ungrounded_ids = [cid for cid in cited_ids if cid not in allowed_ids]
 
-    # Check similarity scores explicitly cited as similarity=... or similarity of X%
     cited_scores = _SCORE_RE.findall(explanation or "")
     ungrounded_scores: List[str] = []
     for raw_s in cited_scores:
         if raw_s.endswith("%"):
             val = float(raw_s[:-1]) / 100.0
-            tol = 0.015
         else:
             val = float(raw_s)
-            tol = 0.015
-        if not any(abs(val - s) <= tol for s in allowed_sims):
+        if not any(abs(val - s) <= 0.015 for s in allowed_sims):
             ungrounded_scores.append(raw_s)
 
-    # Check cited labels when evidence exists (only flag if retrieved set had none of that label)
     cited_labels = _LABEL_RE.findall(explanation or "")
     ungrounded_labels = []
     if retrieved_cases:
         for lbl in set(cited_labels):
             if lbl not in allowed_labels and lbl != "Uncertain":
-                # Only flag if text attributes it to a similar/retrieved case
                 if re.search(rf"(?:similar|retrieved|case|labeled|classified as)\s+\*?\*?{lbl}", explanation, re.IGNORECASE):
                     ungrounded_labels.append(lbl)
 

@@ -1,11 +1,11 @@
-"""Phase 5: Evaluate RAG configurations R0 (no retrieval), R1 (top-3), and R2 (top-5).
+"""Phase 5: Evaluate separate train-only RAG indexes per dataset (UNSW-NB15 & Demo).
 
-Metrics:
-- precision@k: fraction of retrieved top-k neighbors whose label equals the query true label
-- mean_similarity: average cosine similarity across retrieved neighbors
-- grounding_pass_rate: rule-based check that all cited case IDs, similarity scores, and
-  evidence-attributed labels appear in the retrieved set
-- llm_available_rate: fraction of queries returning an available LLM explanation
+- UNSW-NB15 RAG index: built strictly from UNSW train.csv (2,000 stratified train rows);
+  evaluated on 500 stratified queries from UNSW val.csv (zero train/val overlap).
+- Demo RAG index: built strictly from Demo 70% train split (1,400 rows);
+  evaluated on the 300-row Demo val split.
+- Compares R0 (no retrieval), R1 (top-3), R2 (top-5) with precision@k, mean_similarity,
+  cross-dataset leakage check, llm_available_rate, and rule-based grounding_pass_rate.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from typing import Any, Dict, List
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
-from pymongo import MongoClient
 from sklearn.model_selection import train_test_split
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,63 +30,73 @@ from trustflow.rag import (
     check_explanation_grounding,
     format_features_text,
     generate_grounded_explanation,
+    load_embedding_model,
     sanitize_json_value,
 )
+from trustflow.schemas import UNSW_REDUCED_COLS
+from trustflow.seeding import DEMO_CSV, load_seed_records
 
 SEED = 42
+UNSW_VAL_CSV = os.path.join(ROOT_DIR, "data", "unsw_nb15", "splits", "val.csv")
+UNSW_QUERY_SIZE = 500
 LLM_SAMPLE_SIZE = 10
 ARTIFACT_PATH = os.path.join(ROOT_DIR, "artifacts", "rag_eval.json")
 
 
-def load_corpus_records() -> List[Dict[str, Any]]:
-    load_dotenv(os.path.join(ROOT_DIR, ".env"))
-    mongo_uri = os.getenv("MONGO_URI")
-    if mongo_uri:
-        try:
-            client = MongoClient(mongo_uri, serverSelectionTimeoutMS=3000)
-            db = client.trustflow
-            docs = list(db.historical_cases.find({}, {"_id": 0}))
-            if docs:
-                return docs
-        except Exception:
-            pass
-
-    # Fallback to local CSV if MongoDB isn't populated
-    csv_path = os.path.join(ROOT_DIR, "trustflow_cybersecurity_event_dataset_2000_full.csv")
-    df = pd.read_csv(csv_path).drop_duplicates(subset=["event_id"], keep="first").reset_index(drop=True)
-    engine = RAGEngine()
-    texts = [format_features_text({c: row[c] for c in DEMO_FEATURE_COLS}) for _, row in df.iterrows()]
-    embs = engine.model.encode(texts, batch_size=128, show_progress_bar=False)
-    records = []
-    for idx, row in df.iterrows():
-        records.append({
-            "case_id": row["event_id"],
+def _load_demo_val_queries() -> List[Dict[str, Any]]:
+    df = pd.read_csv(DEMO_CSV).drop_duplicates().drop_duplicates(subset=["event_id"], keep="first").reset_index(drop=True)
+    _, temp_df = train_test_split(df, test_size=0.30, stratify=df["attack_label"], random_state=SEED)
+    val_df, _ = train_test_split(temp_df, test_size=0.50, stratify=temp_df["attack_label"], random_state=SEED)
+    val_df = val_df.reset_index(drop=True)
+    return [
+        {
+            "case_id": str(row["event_id"]),
+            "dataset": "demo",
             "input_data": sanitize_json_value({c: row[c] for c in DEMO_FEATURE_COLS}),
             "attack_label": int(row["attack_label"]),
-            "human_decision": "Attack" if int(row["attack_label"]) == 1 else "Normal",
-            "embedding": [float(x) for x in embs[idx]],
-        })
-    return records
+        }
+        for _, row in val_df.iterrows()
+    ]
 
 
-def main() -> None:
-    os.makedirs(os.path.dirname(ARTIFACT_PATH), exist_ok=True)
-    records = load_corpus_records()
-    labels = [int(r["attack_label"]) for r in records]
+def _load_unsw_val_queries() -> List[Dict[str, Any]]:
+    df = pd.read_csv(UNSW_VAL_CSV).reset_index(drop=True)
+    df["orig_val_idx"] = df.index
+    if len(df) > UNSW_QUERY_SIZE:
+        df, _ = train_test_split(df, train_size=UNSW_QUERY_SIZE, stratify=df["label"], random_state=SEED)
+    df = df.reset_index(drop=True)
+    return [
+        {
+            "case_id": f"UNSW_VAL_{int(row['orig_val_idx']):05d}",
+            "dataset": "unsw_nb15",
+            "input_data": sanitize_json_value({c: row[c] for c in UNSW_REDUCED_COLS}),
+            "attack_label": int(row["label"]),
+        }
+        for _, row in df.iterrows()
+    ]
 
-    index_records, query_records = train_test_split(
-        records, test_size=0.20, stratify=labels, random_state=SEED
-    )
 
-    rag = RAGEngine()
+def evaluate_dataset_rag(
+    dataset_name: str,
+    index_records: List[Dict[str, Any]],
+    query_records: List[Dict[str, Any]],
+    emb_model: Any,
+) -> Dict[str, Any]:
+    rag = RAGEngine(model=emb_model, dataset=dataset_name)
     rag.load_from_records(index_records)
 
-    # Stratified sample of 15 queries for LLM grounding check
     q_labels = [int(r["attack_label"]) for r in query_records]
     _, llm_queries = train_test_split(
         query_records, test_size=LLM_SAMPLE_SIZE, stratify=q_labels, random_state=SEED
     )
     llm_query_ids = {q["case_id"] for q in llm_queries}
+
+    q_texts = [format_features_text(sanitize_json_value(q["input_data"])) for q in query_records]
+    q_embs = np.asarray(emb_model.encode(q_texts, batch_size=256, show_progress_bar=False), dtype=np.float32)
+    q_norms = np.linalg.norm(q_embs, axis=1, keepdims=True)
+    q_norms[q_norms <= 1e-12] = 1.0
+    q_units = q_embs / q_norms
+    sim_matrix = q_units @ rag.embedding_matrix.T
 
     configs = [
         {"name": "R0_no_retrieval", "top_k": 0},
@@ -95,16 +104,9 @@ def main() -> None:
         {"name": "R2_top5", "top_k": 5},
     ]
 
-    # Pre-encode all 400 query vectors in a single batch for fast P@k & similarity evaluation
-    q_texts = [format_features_text(sanitize_json_value(q["input_data"])) for q in query_records]
-    q_embs = rag.model.encode(q_texts, batch_size=128, show_progress_bar=False)
-    q_embs = np.asarray(q_embs, dtype=np.float32)
-    q_norms = np.linalg.norm(q_embs, axis=1, keepdims=True)
-    q_norms[q_norms <= 1e-12] = 1.0
-    q_units = q_embs / q_norms
-    sim_matrix = q_units @ rag.embedding_matrix.T  # shape (400, 1600)
-
     results = []
+    cross_dataset_hits = 0
+
     for cfg in configs:
         k = cfg["top_k"]
         precisions: List[float] = []
@@ -118,23 +120,25 @@ def main() -> None:
             if k > 0:
                 row_sims = sim_matrix[idx]
                 top_idx = np.argsort(-row_sims)[:k]
-                retrieved = [
-                    {
-                        "case_id": rag.metadata[int(j)]["case_id"],
-                        "features": rag.metadata[int(j)]["features"],
-                        "attack_label": rag.metadata[int(j)]["attack_label"],
-                        "human_decision": rag.metadata[int(j)]["human_decision"],
+                retrieved = []
+                for j in top_idx:
+                    meta = rag.metadata[int(j)]
+                    if meta.get("dataset") != dataset_name:
+                        cross_dataset_hits += 1
+                    retrieved.append({
+                        "case_id": meta["case_id"],
+                        "dataset": meta["dataset"],
+                        "features": meta["features"],
+                        "attack_label": meta["attack_label"],
+                        "human_decision": meta["human_decision"],
                         "similarity": float(row_sims[int(j)]),
-                    }
-                    for j in top_idx
-                ]
+                    })
                 mean_sim = float(np.mean([r["similarity"] for r in retrieved]))
                 p_at_k = float(np.mean([1.0 if int(r["attack_label"]) == q_label else 0.0 for r in retrieved]))
                 precisions.append(p_at_k)
                 sims.append(mean_sim)
             else:
                 retrieved = []
-                mean_sim = 0.0
 
             if q["case_id"] in llm_query_ids:
                 pred_lbl = "Attack" if q_label == 1 else "Normal"
@@ -154,7 +158,7 @@ def main() -> None:
                 })
 
         grounded_pass = sum(1 for g in grounding_checks if g["is_grounded"])
-        results.append({
+        row_res = {
             "config": cfg["name"],
             "top_k": k,
             "num_retrieval_queries": len(query_records),
@@ -164,30 +168,58 @@ def main() -> None:
             "llm_available_rate": float(llm_available / len(grounding_checks)) if grounding_checks else 0.0,
             "grounding_pass_rate": float(grounded_pass / len(grounding_checks)) if grounding_checks else 0.0,
             "grounding_samples": grounding_checks,
-        })
-
+        }
+        results.append(row_res)
         print(
-            f"{cfg['name']:16s} | P@k={results[-1]['precision_at_k']} | mean_sim={results[-1]['mean_similarity']} | "
-            f"llm_avail={results[-1]['llm_available_rate']:.2f} | grounded={results[-1]['grounding_pass_rate']:.2f}",
+            f"[{dataset_name}] {cfg['name']:16s} | P@k={row_res['precision_at_k']} | "
+            f"mean_sim={row_res['mean_similarity']} | llm_avail={row_res['llm_available_rate']:.2f} | "
+            f"grounded={row_res['grounding_pass_rate']:.2f}",
             flush=True,
         )
+
+    return {
+        "dataset": dataset_name,
+        "index_corpus_size": len(index_records),
+        "heldout_query_size": len(query_records),
+        "llm_sample_size": len(llm_queries),
+        "cross_dataset_hits": cross_dataset_hits,
+        "results": results,
+    }
+
+
+def main() -> None:
+    load_dotenv(os.path.join(ROOT_DIR, ".env"))
+    os.makedirs(os.path.dirname(ARTIFACT_PATH), exist_ok=True)
+    emb_model = load_embedding_model("all-MiniLM-L6-v2")
+
+    unsw_eval = evaluate_dataset_rag(
+        "unsw_nb15",
+        load_seed_records("unsw_nb15", model=emb_model),
+        _load_unsw_val_queries(),
+        emb_model,
+    )
+    demo_eval = evaluate_dataset_rag(
+        "demo",
+        load_seed_records("demo", model=emb_model),
+        _load_demo_val_queries(),
+        emb_model,
+    )
 
     payload = {
         "seed": SEED,
         "embedding_model": "all-MiniLM-L6-v2",
-        "index_corpus_size": len(index_records),
-        "heldout_query_size": len(query_records),
-        "llm_sample_size": len(llm_queries),
-        "results": results,
+        "default_dataset": "unsw_nb15",
+        "index_corpus_size": unsw_eval["index_corpus_size"],
+        "heldout_query_size": unsw_eval["heldout_query_size"],
+        "llm_sample_size": unsw_eval["llm_sample_size"],
+        "results": unsw_eval["results"],
+        "datasets": {
+            "unsw_nb15": unsw_eval,
+            "demo": demo_eval,
+        },
     }
     with open(ARTIFACT_PATH, "w") as f:
         json.dump(payload, f, indent=2)
-
-    for r in results:
-        print(
-            f"{r['config']:16s} | P@k={r['precision_at_k']} | mean_sim={r['mean_similarity']} | "
-            f"llm_avail={r['llm_available_rate']:.2f} | grounded={r['grounding_pass_rate']:.2f}"
-        )
 
 
 if __name__ == "__main__":

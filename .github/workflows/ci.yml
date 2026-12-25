@@ -44,6 +44,7 @@ jobs:
         run: |
           python ml_pipeline.py
           python scripts/run_experiments.py
+          python populate_db.py --build-cache
 
       - name: Run unit & integration tests
         run: |
