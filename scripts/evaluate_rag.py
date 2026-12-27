@@ -1,11 +1,9 @@
-"""Phase 5: Evaluate separate train-only RAG indexes per dataset (UNSW-NB15 & Demo).
+"""Evaluate UNSW-NB15 train-only RAG index (R0 no retrieval, R1 top-3, R2 top-5).
 
-- UNSW-NB15 RAG index: built strictly from UNSW train.csv (2,000 stratified train rows);
-  evaluated on 500 stratified queries from UNSW val.csv (zero train/val overlap).
-- Demo RAG index: built strictly from Demo 70% train split (1,400 rows);
-  evaluated on the 300-row Demo val split.
-- Compares R0 (no retrieval), R1 (top-3), R2 (top-5) with precision@k, mean_similarity,
-  cross-dataset leakage check, llm_available_rate, and rule-based grounding_pass_rate.
+- Index: 2,000 stratified rows from data/unsw_nb15/splits/train.csv.
+- Queries: 500 stratified rows from data/unsw_nb15/splits/val.csv, excluding any
+  query whose exact 12-feature vector appears in the index.
+- Grounding pass rate is computed strictly over status == 'available' LLM responses.
 """
 
 from __future__ import annotations
@@ -13,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from typing import Any, Dict, List
 
 import numpy as np
@@ -24,7 +23,6 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from trustflow.preprocessing import DEMO_FEATURE_COLS
 from trustflow.rag import (
     RAGEngine,
     check_explanation_grounding,
@@ -34,29 +32,13 @@ from trustflow.rag import (
     sanitize_json_value,
 )
 from trustflow.schemas import UNSW_REDUCED_COLS
-from trustflow.seeding import DEMO_CSV, load_seed_records
+from trustflow.seeding import load_seed_records
 
 SEED = 42
 UNSW_VAL_CSV = os.path.join(ROOT_DIR, "data", "unsw_nb15", "splits", "val.csv")
 UNSW_QUERY_SIZE = 500
 LLM_SAMPLE_SIZE = 10
 ARTIFACT_PATH = os.path.join(ROOT_DIR, "artifacts", "rag_eval.json")
-
-
-def _load_demo_val_queries() -> List[Dict[str, Any]]:
-    df = pd.read_csv(DEMO_CSV).drop_duplicates().drop_duplicates(subset=["event_id"], keep="first").reset_index(drop=True)
-    _, temp_df = train_test_split(df, test_size=0.30, stratify=df["attack_label"], random_state=SEED)
-    val_df, _ = train_test_split(temp_df, test_size=0.50, stratify=temp_df["attack_label"], random_state=SEED)
-    val_df = val_df.reset_index(drop=True)
-    return [
-        {
-            "case_id": str(row["event_id"]),
-            "dataset": "demo",
-            "input_data": sanitize_json_value({c: row[c] for c in DEMO_FEATURE_COLS}),
-            "attack_label": int(row["attack_label"]),
-        }
-        for _, row in val_df.iterrows()
-    ]
 
 
 def _load_unsw_val_queries() -> List[Dict[str, Any]]:
@@ -80,16 +62,14 @@ def _feature_key(feat_dict: Dict[str, Any]) -> tuple:
     return tuple((k, None if v is None else str(v)) for k, v in sorted(feat_dict.items()))
 
 
-def evaluate_dataset_rag(
-    dataset_name: str,
+def evaluate_unsw_rag(
     index_records: List[Dict[str, Any]],
     query_records: List[Dict[str, Any]],
     emb_model: Any,
 ) -> Dict[str, Any]:
-    rag = RAGEngine(model=emb_model, dataset=dataset_name)
+    rag = RAGEngine(model=emb_model, dataset="unsw_nb15")
     rag.load_from_records(index_records)
 
-    # Exclude any held-out query whose exact feature vector appears in the index
     index_feat_keys = {_feature_key(sanitize_json_value(r["input_data"])) for r in index_records}
     raw_query_count = len(query_records)
     filtered_queries = [
@@ -112,6 +92,11 @@ def evaluate_dataset_rag(
     q_units = q_embs / q_norms
     sim_matrix = q_units @ rag.embedding_matrix.T
 
+    # Analytical random-retrieval baseline P@k
+    idx_pos = float(np.mean([int(r["attack_label"]) for r in index_records]))
+    qry_pos = float(np.mean(q_labels))
+    random_baseline_p_at_k = idx_pos * qry_pos + (1.0 - idx_pos) * (1.0 - qry_pos)
+
     configs = [
         {"name": "R0_no_retrieval", "top_k": 0},
         {"name": "R1_top3", "top_k": 3},
@@ -119,8 +104,6 @@ def evaluate_dataset_rag(
     ]
 
     results = []
-    cross_dataset_hits = 0
-
     for cfg in configs:
         k = cfg["top_k"]
         precisions: List[float] = []
@@ -134,19 +117,17 @@ def evaluate_dataset_rag(
             if k > 0:
                 row_sims = sim_matrix[idx]
                 top_idx = np.argsort(-row_sims)[:k]
-                retrieved = []
-                for j in top_idx:
-                    meta = rag.metadata[int(j)]
-                    if meta.get("dataset") != dataset_name:
-                        cross_dataset_hits += 1
-                    retrieved.append({
-                        "case_id": meta["case_id"],
-                        "dataset": meta["dataset"],
-                        "features": meta["features"],
-                        "attack_label": meta["attack_label"],
-                        "human_decision": meta["human_decision"],
+                retrieved = [
+                    {
+                        "case_id": rag.metadata[int(j)]["case_id"],
+                        "dataset": "unsw_nb15",
+                        "features": rag.metadata[int(j)]["features"],
+                        "attack_label": rag.metadata[int(j)]["attack_label"],
+                        "human_decision": rag.metadata[int(j)]["human_decision"],
                         "similarity": float(row_sims[int(j)]),
-                    })
+                    }
+                    for j in top_idx
+                ]
                 mean_sim = float(np.mean([r["similarity"] for r in retrieved]))
                 p_at_k = float(np.mean([1.0 if int(r["attack_label"]) == q_label else 0.0 for r in retrieved]))
                 precisions.append(p_at_k)
@@ -156,6 +137,7 @@ def evaluate_dataset_rag(
 
             if q["case_id"] in llm_query_ids:
                 pred_lbl = "Attack" if q_label == 1 else "Normal"
+                time.sleep(2.0)
                 expl, status = generate_grounded_explanation(
                     prediction=pred_lbl,
                     evidence=retrieved,
@@ -191,20 +173,22 @@ def evaluate_dataset_rag(
         results.append(row_res)
         g_str = f"{grounded_pass}/{available_count} ({pass_rate:.2f})" if pass_rate is not None else "0/0 (N/A)"
         print(
-            f"[{dataset_name}] {cfg['name']:16s} | P@k={row_res['precision_at_k']} | "
+            f"[unsw_nb15] {cfg['name']:16s} | P@k={row_res['precision_at_k']} | "
             f"mean_sim={row_res['mean_similarity']} | llm_avail={row_res['llm_available_rate']:.2f} | "
             f"grounded_over_avail={g_str}",
             flush=True,
         )
 
     return {
-        "dataset": dataset_name,
+        "seed": SEED,
+        "embedding_model": "all-MiniLM-L6-v2",
+        "dataset": "unsw_nb15",
         "index_corpus_size": len(index_records),
         "raw_query_count": raw_query_count,
         "excluded_overlapping_queries": excluded_overlap_count,
         "heldout_query_size": len(query_records),
         "llm_sample_size": len(llm_queries),
-        "cross_dataset_hits": cross_dataset_hits,
+        "random_baseline_p_at_k": float(random_baseline_p_at_k),
         "results": results,
     }
 
@@ -213,33 +197,11 @@ def main() -> None:
     load_dotenv(os.path.join(ROOT_DIR, ".env"))
     os.makedirs(os.path.dirname(ARTIFACT_PATH), exist_ok=True)
     emb_model = load_embedding_model("all-MiniLM-L6-v2")
-
-    unsw_eval = evaluate_dataset_rag(
-        "unsw_nb15",
+    payload = evaluate_unsw_rag(
         load_seed_records("unsw_nb15", model=emb_model),
         _load_unsw_val_queries(),
         emb_model,
     )
-    demo_eval = evaluate_dataset_rag(
-        "demo",
-        load_seed_records("demo", model=emb_model),
-        _load_demo_val_queries(),
-        emb_model,
-    )
-
-    payload = {
-        "seed": SEED,
-        "embedding_model": "all-MiniLM-L6-v2",
-        "default_dataset": "unsw_nb15",
-        "index_corpus_size": unsw_eval["index_corpus_size"],
-        "heldout_query_size": unsw_eval["heldout_query_size"],
-        "llm_sample_size": unsw_eval["llm_sample_size"],
-        "results": unsw_eval["results"],
-        "datasets": {
-            "unsw_nb15": unsw_eval,
-            "demo": demo_eval,
-        },
-    }
     with open(ARTIFACT_PATH, "w") as f:
         json.dump(payload, f, indent=2)
 

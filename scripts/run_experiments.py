@@ -509,6 +509,27 @@ def main() -> None:
 
     test_routing_eval = evaluate_single_threshold(y_test, test_cal_probs, sel_low, sel_high)
 
+    # Check how many validation & test rows share an exact 12-feature vector with a training row
+    train_12_keys = set(map(tuple, train_df[reduced_cols].to_numpy()))
+    val_non_dup_mask = np.array([tuple(row) not in train_12_keys for row in val_df[reduced_cols].to_numpy()])
+    test_non_dup_mask = np.array([tuple(row) not in train_12_keys for row in test_df[reduced_cols].to_numpy()])
+
+    val_non_dup_metrics = compute_classification_metrics(y_val[val_non_dup_mask], val_raw_probs[val_non_dup_mask])
+    test_non_dup_metrics = compute_classification_metrics(y_test[test_non_dup_mask], test_raw_probs[test_non_dup_mask])
+    val_non_dup_routing = evaluate_single_threshold(y_val[val_non_dup_mask], val_cal_probs[val_non_dup_mask], sel_low, sel_high)
+    test_non_dup_routing = evaluate_single_threshold(y_test[test_non_dup_mask], test_cal_probs[test_non_dup_mask], sel_low, sel_high)
+
+    train_12_overlap_eval = {
+        "val_duplicate_12_feature_rows": int((~val_non_dup_mask).sum()),
+        "val_unique_rows": int(val_non_dup_mask.sum()),
+        "val_unique_classification": val_non_dup_metrics,
+        "val_unique_routing": val_non_dup_routing,
+        "test_duplicate_12_feature_rows": int((~test_non_dup_mask).sum()),
+        "test_unique_rows": int(test_non_dup_mask.sum()),
+        "test_unique_classification": test_non_dup_metrics,
+        "test_unique_routing": test_non_dup_routing,
+    }
+
     # Coverage-vs-risk frontier on validation (for each automation_rate bucket or Pareto frontier)
     sorted_sweep = sorted(val_sweep, key=lambda r: (r["automation_rate"], r["automated_error_rate"]))
     pareto = []
@@ -529,6 +550,7 @@ def main() -> None:
         "selected_high_threshold": sel_high,
         "validation_at_selected": selected_val_point,
         "test_at_selected": test_routing_eval,
+        "train_12_feature_overlap_eval": train_12_overlap_eval,
         "met_error_target": met_cap,
         "validation_sweep": val_sweep,
         "validation_pareto_frontier": pareto,

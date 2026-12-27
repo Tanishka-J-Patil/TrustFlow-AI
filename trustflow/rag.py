@@ -201,19 +201,31 @@ def generate_grounded_explanation(
     try:
         if os.getenv("GROQ_API_KEY") and OpenAI:
             client = OpenAI(api_key=os.getenv("GROQ_API_KEY"), base_url="https://api.groq.com/openai/v1", timeout=20.0)
-            response = client.chat.completions.create(
-                model="openai/gpt-oss-20b",
-                messages=[
-                    {"role": "system", "content": system_msg},
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=2000,
-                temperature=0,
-            )
-            content = (response.choices[0].message.content or "").strip()
-            if content:
-                return content, "available"
-            return "Explanation unavailable: LLM returned an empty response.", "unavailable"
+            groq_models = [os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"), "openai/gpt-oss-120b"]
+            last_exc: Optional[Exception] = None
+            for idx_m, model_id in enumerate(dict.fromkeys(groq_models)):
+                try:
+                    response = client.chat.completions.create(
+                        model=model_id,
+                        messages=[
+                            {"role": "system", "content": system_msg},
+                            {"role": "user", "content": prompt},
+                        ],
+                        max_tokens=2000,
+                        temperature=0,
+                        reasoning_effort="low",
+                    )
+                    content = (response.choices[0].message.content or "").strip()
+                    if content:
+                        return content, "available"
+                    return "Explanation unavailable: LLM returned an empty response.", "unavailable"
+                except Exception as exc:
+                    last_exc = exc
+                    if "RateLimitError" in type(exc).__name__ and idx_m + 1 < len(groq_models):
+                        continue
+                    raise
+            if last_exc is not None:
+                raise last_exc
         if os.getenv("OPENAI_API_KEY") and OpenAI:
             client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"), timeout=20.0)
             response = client.chat.completions.create(
@@ -247,7 +259,7 @@ def generate_grounded_explanation(
         return f"Explanation unavailable: {type(exc).__name__}", "unavailable"
 
 
-_CASE_ID_RE = re.compile(r"\b(?:EVT-\d+|UNSW_TR_\d+|CASE_[A-Za-z0-9]+)\b")
+_CASE_ID_RE = re.compile(r"\b(?:UNSW_TR_\d+|CASE_[A-Za-z0-9]+)\b")
 _SCORE_RE = re.compile(r"(?:similarity(?:\s+score)?(?:\s+of|\s*[:=])?\s*)(0\.\d+|\d{1,3}(?:\.\d+)?%)", re.IGNORECASE)
 _LABEL_RE = re.compile(r"\b(Attack|Normal)\b")
 

@@ -39,6 +39,82 @@
     "false_clear_rate_overall": 0.0028333333333333335,
     "false_escalate_rate_overall": 0.01
   },
+  "train_12_feature_overlap_eval": {
+    "val_duplicate_12_feature_rows": 409,
+    "val_unique_rows": 5591,
+    "val_unique_classification": {
+      "accuracy": 0.9012698980504382,
+      "precision": 0.8786246893123446,
+      "recall": 0.8911764705882353,
+      "f1": 0.8848560700876095,
+      "roc_auc": 0.9704920585487387,
+      "pr_auc": 0.9597745080412476,
+      "confusion_matrix": [
+        [
+          2918,
+          293
+        ],
+        [
+          259,
+          2121
+        ]
+      ]
+    },
+    "val_unique_routing": {
+      "low_threshold": 0.2,
+      "high_threshold": 0.75,
+      "n_total": 5591,
+      "n_auto_clear": 2390,
+      "n_auto_escalate": 1802,
+      "n_human_review": 1399,
+      "false_clears": 18,
+      "false_escalates": 71,
+      "automation_rate": 0.7497764263995708,
+      "human_review_rate": 0.25022357360042924,
+      "automated_error_rate": 0.021230916030534352,
+      "false_clear_rate_among_cleared": 0.007531380753138075,
+      "false_escalate_rate_among_escalated": 0.039400665926748055,
+      "false_clear_rate_overall": 0.003219459846181363,
+      "false_escalate_rate_overall": 0.012698980504382043
+    },
+    "test_duplicate_12_feature_rows": 413,
+    "test_unique_rows": 5587,
+    "test_unique_classification": {
+      "accuracy": 0.8988723823160909,
+      "precision": 0.8842905405405406,
+      "recall": 0.8779874213836478,
+      "f1": 0.881127708815485,
+      "roc_auc": 0.9729860922877079,
+      "pr_auc": 0.96507817299466,
+      "confusion_matrix": [
+        [
+          2928,
+          274
+        ],
+        [
+          291,
+          2094
+        ]
+      ]
+    },
+    "test_unique_routing": {
+      "low_threshold": 0.2,
+      "high_threshold": 0.75,
+      "n_total": 5587,
+      "n_auto_clear": 2435,
+      "n_auto_escalate": 1812,
+      "n_human_review": 1340,
+      "false_clears": 17,
+      "false_escalates": 60,
+      "automation_rate": 0.7601575085018794,
+      "human_review_rate": 0.23984249149812065,
+      "automated_error_rate": 0.018130445020014128,
+      "false_clear_rate_among_cleared": 0.006981519507186858,
+      "false_escalate_rate_among_escalated": 0.033112582781456956,
+      "false_clear_rate_overall": 0.0030427778772149634,
+      "false_escalate_rate_overall": 0.010739216037229282
+    }
+  },
   "met_error_target": true,
   "validation_sweep": [
     {
