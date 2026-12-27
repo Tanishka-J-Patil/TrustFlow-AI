@@ -61,8 +61,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-SECRET_KEY = os.getenv("JWT_SECRET", "trustflow-dev-jwt-secret-key-2026-min32bytes")
+SECRET_KEY = os.getenv("JWT_SECRET", "").strip()
+if len(SECRET_KEY.encode("utf-8")) < 32:
+    raise RuntimeError("JWT_SECRET environment variable must be set and at least 32 bytes long.")
 ALGORITHM = "HS256"
+MAX_CSV_BYTES = int(os.getenv("MAX_CSV_BYTES", str(2 * 1024 * 1024)))
+MAX_CSV_ROWS = int(os.getenv("MAX_CSV_ROWS", "1000"))
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
@@ -83,7 +87,7 @@ def get_password_hash(password: str) -> str:
     return pwd_context.hash(_truncate_password(password))
 
 
-def get_current_user(token: str = Depends(oauth2_scheme)) -> str:
+def get_current_user(token: str = Depends(oauth2_scheme)) -> Dict[str, str]:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username: Optional[str] = payload.get("sub")
@@ -91,7 +95,19 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> str:
             raise HTTPException(status_code=401, detail="Invalid authentication")
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid authentication")
-    return username
+    user_doc = db.users.find_one({"username": username}, {"_id": 0, "username": 1, "role": 1})
+    if not user_doc:
+        raise HTTPException(status_code=401, detail="Invalid authentication")
+    return {
+        "username": user_doc["username"],
+        "role": user_doc.get("role", "analyst"),
+    }
+
+
+def require_admin(current_user: Dict[str, str] = Depends(get_current_user)) -> Dict[str, str]:
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required for this action")
+    return current_user
 
 
 class UserCreate(BaseModel):
@@ -163,8 +179,25 @@ def init_rag_engines(target_db: Any = None, force_reseed: bool = False) -> Dict[
     return {"unsw_nb15": count}
 
 
+def seed_admin_from_env(target_db: Any = None) -> None:
+    admin_user = os.getenv("ADMIN_USERNAME", "").strip()
+    admin_pass = os.getenv("ADMIN_PASSWORD", "").strip()
+    if admin_user and admin_pass:
+        active_db = target_db if target_db is not None else db
+        active_db.users.update_one(
+            {"username": admin_user},
+            {"$set": {
+                "username": admin_user,
+                "hashed_password": get_password_hash(admin_pass),
+                "role": "admin",
+            }},
+            upsert=True,
+        )
+
+
 try:
     init_rag_engines(db)
+    seed_admin_from_env(db)
 except Exception:
     pass
 
@@ -226,8 +259,12 @@ def signup(user: UserCreate):
     if db.users.find_one({"username": user.username}):
         raise HTTPException(status_code=400, detail="Username already exists")
     hashed_pwd = get_password_hash(user.password)
-    db.users.insert_one({"username": user.username, "hashed_password": hashed_pwd})
-    return {"status": "success"}
+    db.users.insert_one({
+        "username": user.username,
+        "hashed_password": hashed_pwd,
+        "role": "analyst",
+    })
+    return {"status": "success", "role": "analyst"}
 
 
 @app.post("/login")
@@ -236,19 +273,31 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):
     if not user or not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(status_code=401, detail="Incorrect username or password")
 
+    role = user.get("role", "analyst")
     token = jwt.encode(
         {
             "sub": user["username"],
+            "role": role,
             "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=24),
         },
         SECRET_KEY,
         algorithm=ALGORITHM,
     )
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "username": user["username"],
+        "role": role,
+    }
+
+
+@app.get("/me")
+def get_me(current_user: Dict[str, str] = Depends(get_current_user)):
+    return current_user
 
 
 @app.get("/schemas")
-def get_schemas(user: str = Depends(get_current_user)):
+def get_schemas(user: Dict[str, str] = Depends(get_current_user)):
     unsw_schema = unsw_artifacts["prep_params"].get("validation_schema", {})
     return sanitize_json_value({
         "dataset": "unsw_nb15",
@@ -297,6 +346,7 @@ def _create_single_case(record: Dict[str, Any]) -> Dict[str, Any]:
         "explanation": explanation,
         "explanation_status": explanation_status,
         "human_decision": None,
+        "reviewed_by": None,
         "created_at": _utc_now_iso(),
         "reviewed_at": None,
     }
@@ -308,7 +358,7 @@ def _create_single_case(record: Dict[str, Any]) -> Dict[str, Any]:
 
 @app.post("/predict")
 @app.post("/predict-unsw")
-def predict_event(data: UNSWReducedFeatures, user: str = Depends(get_current_user)):
+def predict_event(data: UNSWReducedFeatures, user: Dict[str, str] = Depends(get_current_user)):
     return _create_single_case(data.model_dump())
 
 
@@ -316,9 +366,14 @@ def predict_event(data: UNSWReducedFeatures, user: str = Depends(get_current_use
 async def predict_csv(
     file: UploadFile = File(...),
     persist: bool = Query(True),
-    user: str = Depends(get_current_user),
+    user: Dict[str, str] = Depends(get_current_user),
 ):
-    raw_bytes = await file.read()
+    raw_bytes = await file.read(MAX_CSV_BYTES + 1)
+    if len(raw_bytes) > MAX_CSV_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"CSV file exceeds maximum allowed size of {MAX_CSV_BYTES} bytes.",
+        )
     if not raw_bytes or not raw_bytes.strip():
         raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
 
@@ -329,6 +384,11 @@ async def predict_csv(
 
     if df.empty:
         raise HTTPException(status_code=400, detail="Uploaded CSV contains headers but zero data rows.")
+    if len(df) > MAX_CSV_ROWS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"CSV contains {len(df)} rows, exceeding the maximum allowed {MAX_CSV_ROWS} rows.",
+        )
 
     try:
         valid_indices, valid_records, row_errors = validate_csv_dataframe(df, dataset="unsw_nb15")
@@ -369,6 +429,7 @@ async def predict_csv(
                     "explanation": None,
                     "explanation_status": "not_generated",
                     "human_decision": None,
+                    "reviewed_by": None,
                     "created_at": _utc_now_iso(),
                     "reviewed_at": None,
                 }
@@ -411,7 +472,7 @@ async def predict_csv(
 
 
 @app.get("/review-queue")
-def get_review_queue(user: str = Depends(get_current_user)):
+def get_review_queue(user: Dict[str, str] = Depends(get_current_user)):
     cases = list(db.cases.find({"routing_decision": "HUMAN_REVIEW", "human_decision": None}).sort("created_at", -1))
     sanitized = []
     for c in cases:
@@ -421,21 +482,30 @@ def get_review_queue(user: str = Depends(get_current_user)):
 
 
 @app.post("/human-decision")
-def submit_human_decision(req: HumanDecisionRequest, user: str = Depends(get_current_user)):
+def submit_human_decision(req: HumanDecisionRequest, user: Dict[str, str] = Depends(get_current_user)):
+    now_iso = _utc_now_iso()
     res = db.cases.update_one(
-        {"case_id": req.case_id},
+        {"case_id": req.case_id, "human_decision": None},
         {"$set": {
             "human_decision": req.human_decision,
-            "reviewed_at": _utc_now_iso(),
+            "reviewed_by": user["username"],
+            "reviewed_at": now_iso,
         }},
     )
     if res.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Case not found")
-    return {"status": "success"}
+        existing = db.cases.find_one({"case_id": req.case_id}, {"_id": 0, "human_decision": 1, "reviewed_by": 1})
+        if not existing:
+            raise HTTPException(status_code=404, detail="Case not found")
+        reviewer = existing.get("reviewed_by") or "an analyst"
+        raise HTTPException(
+            status_code=409,
+            detail=f"Case has already been reviewed ({existing['human_decision']}) by {reviewer}. Repeat reviews are blocked.",
+        )
+    return {"status": "success", "reviewed_by": user["username"], "reviewed_at": now_iso}
 
 
 @app.get("/metrics")
-def get_metrics(user: str = Depends(get_current_user)):
+def get_metrics(user: Dict[str, str] = Depends(get_current_user)):
     total_cases = db.cases.count_documents({})
     auto_cleared = db.cases.count_documents({"routing_decision": "AUTO_CLEAR"})
     auto_escalated = db.cases.count_documents({"routing_decision": "AUTO_ESCALATE"})
@@ -466,7 +536,7 @@ def get_metrics(user: str = Depends(get_current_user)):
 
 
 @app.get("/evaluation-artifacts")
-def get_evaluation_artifacts(user: str = Depends(get_current_user)):
+def get_evaluation_artifacts(user: Dict[str, str] = Depends(get_current_user)):
     """Return saved offline UNSW-NB15 experiment artifacts (never fabricated)."""
     def _load_json(path: str) -> Any:
         if os.path.exists(path):
@@ -484,7 +554,7 @@ def get_evaluation_artifacts(user: str = Depends(get_current_user)):
 
 
 @app.get("/settings")
-def get_settings(user: str = Depends(get_current_user)):
+def get_settings(user: Dict[str, str] = Depends(get_current_user)):
     low_t, high_t = _get_thresholds()
     return sanitize_json_value({
         "dataset": "unsw_nb15",
@@ -497,7 +567,7 @@ def get_settings(user: str = Depends(get_current_user)):
 
 
 @app.put("/settings")
-def update_settings(settings: dict = Body(...), user: str = Depends(get_current_user)):
+def update_settings(settings: dict = Body(...), user: Dict[str, str] = Depends(require_admin)):
     if "low_threshold" not in settings or "high_threshold" not in settings:
         raise HTTPException(status_code=400, detail="Both low_threshold and high_threshold are required.")
     try:
@@ -522,7 +592,7 @@ def get_case_history(
     limit: int = 50,
     routing: Optional[str] = None,
     decision: Optional[str] = None,
-    user: str = Depends(get_current_user),
+    user: Dict[str, str] = Depends(get_current_user),
 ):
     query: Dict[str, Any] = {}
     if routing and routing != "ALL":
@@ -549,7 +619,7 @@ def get_case_history(
 
 
 @app.get("/case/{case_id}")
-def get_case_detail(case_id: str, user: str = Depends(get_current_user)):
+def get_case_detail(case_id: str, user: Dict[str, str] = Depends(get_current_user)):
     case = db.cases.find_one({"case_id": case_id}, {"_id": 0})
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -557,7 +627,7 @@ def get_case_detail(case_id: str, user: str = Depends(get_current_user)):
 
 
 @app.post("/case/{case_id}/explain")
-def generate_case_explanation(case_id: str, user: str = Depends(get_current_user)):
+def generate_case_explanation(case_id: str, user: Dict[str, str] = Depends(get_current_user)):
     case = db.cases.find_one({"case_id": case_id}, {"_id": 0})
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
@@ -598,7 +668,7 @@ def generate_case_explanation(case_id: str, user: str = Depends(get_current_user
 
 
 @app.delete("/case/{case_id}")
-def delete_case(case_id: str, user: str = Depends(get_current_user)):
+def delete_case(case_id: str, user: Dict[str, str] = Depends(require_admin)):
     res = db.cases.delete_one({"case_id": case_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Case not found")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -139,6 +140,19 @@ class UnitCoreTests(unittest.TestCase):
             self.assertEqual(status, "unavailable")
             self.assertIn("Explanation unavailable", expl)
 
+    def test_jwt_secret_required_at_startup(self):
+        env = os.environ.copy()
+        env["JWT_SECRET"] = "short"
+        proc = subprocess.run(
+            [sys.executable, "-c", "import main"],
+            cwd=ROOT_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("JWT_SECRET", proc.stderr)
+
 
 class IntegrationAPITests(unittest.TestCase):
     @classmethod
@@ -157,9 +171,22 @@ class IntegrationAPITests(unittest.TestCase):
         cls.password = "StrongTestPass!2026"
         r_su = cls.client.post("/signup", json={"username": cls.username, "password": cls.password})
         assert r_su.status_code == 200, r_su.text
+        assert r_su.json()["role"] == "analyst"
         r_li = cls.client.post("/login", data={"username": cls.username, "password": cls.password})
         assert r_li.status_code == 200, r_li.text
         cls.headers = {"Authorization": f"Bearer {r_li.json()['access_token']}"}
+
+        # Create admin account in test DB
+        cls.admin_user = "ci_admin"
+        cls.admin_pw = "AdminTestPass!2026"
+        cls.test_db.users.insert_one({
+            "username": cls.admin_user,
+            "hashed_password": main.get_password_hash(cls.admin_pw),
+            "role": "admin",
+        })
+        r_adm = cls.client.post("/login", data={"username": cls.admin_user, "password": cls.admin_pw})
+        assert r_adm.status_code == 200, r_adm.text
+        cls.admin_headers = {"Authorization": f"Bearer {r_adm.json()['access_token']}"}
 
     @classmethod
     def tearDownClass(cls):
@@ -167,7 +194,7 @@ class IntegrationAPITests(unittest.TestCase):
         cls.mongo_client.drop_database("trustflow_test_suite")
         cls.mongo_client.close()
 
-    def test_auth_protections(self):
+    def test_auth_protections_and_roles(self):
         dup = self.client.post("/signup", json={"username": self.username, "password": self.password})
         self.assertEqual(dup.status_code, 400)
         bad_login = self.client.post("/login", data={"username": self.username, "password": "wrong"})
@@ -177,6 +204,16 @@ class IntegrationAPITests(unittest.TestCase):
         bad_tok = self.client.get("/metrics", headers={"Authorization": "Bearer bad.token"})
         self.assertEqual(bad_tok.status_code, 401)
 
+        # Verify /me roles
+        self.assertEqual(self.client.get("/me", headers=self.headers).json()["role"], "analyst")
+        self.assertEqual(self.client.get("/me", headers=self.admin_headers).json()["role"], "admin")
+
+        # Analysts cannot update thresholds or delete cases
+        forb_set = self.client.put("/settings", json={"low_threshold": 0.2, "high_threshold": 0.8}, headers=self.headers)
+        self.assertEqual(forb_set.status_code, 403)
+        forb_del = self.client.delete("/case/CASE_NONEXISTENT", headers=self.headers)
+        self.assertEqual(forb_del.status_code, 403)
+
     def test_invalid_predict_input_returns_422(self):
         r = self.client.post("/predict", json=_sample_unsw_event(sttl=999.0), headers=self.headers)
         self.assertEqual(r.status_code, 422)
@@ -185,7 +222,7 @@ class IntegrationAPITests(unittest.TestCase):
         r_set = self.client.put(
             "/settings",
             json={"low_threshold": 0.05, "high_threshold": 0.95},
-            headers=self.headers,
+            headers=self.admin_headers,
         )
         self.assertEqual(r_set.status_code, 200)
 
@@ -208,20 +245,30 @@ class IntegrationAPITests(unittest.TestCase):
 
         r_hd = self.client.post("/human-decision", json={"case_id": cid, "human_decision": "Normal"}, headers=self.headers)
         self.assertEqual(r_hd.status_code, 200)
+        self.assertEqual(r_hd.json()["reviewed_by"], self.username)
+
+        # Repeat review is blocked with 409 Conflict
+        r_repeat = self.client.post("/human-decision", json={"case_id": cid, "human_decision": "Attack"}, headers=self.admin_headers)
+        self.assertEqual(r_repeat.status_code, 409)
 
         r_q2 = self.client.get("/review-queue", headers=self.headers)
         self.assertFalse(any(x["case_id"] == cid for x in r_q2.json()))
 
         r_hist = self.client.get("/case-history", headers=self.headers)
-        self.assertTrue(any(x["case_id"] == cid and x["human_decision"] == "Normal" for x in r_hist.json()["data"]))
+        self.assertTrue(
+            any(
+                x["case_id"] == cid and x["human_decision"] == "Normal" and x.get("reviewed_by") == self.username
+                for x in r_hist.json()["data"]
+            )
+        )
 
-        self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.admin_headers).status_code, 200)
 
     def test_settings_validation(self):
-        bad = self.client.put("/settings", json={"low_threshold": 0.8, "high_threshold": 0.2}, headers=self.headers)
+        bad = self.client.put("/settings", json={"low_threshold": 0.8, "high_threshold": 0.2}, headers=self.admin_headers)
         self.assertEqual(bad.status_code, 400)
 
-        ok = self.client.put("/settings", json={"low_threshold": 0.18, "high_threshold": 0.82}, headers=self.headers)
+        ok = self.client.put("/settings", json={"low_threshold": 0.18, "high_threshold": 0.82}, headers=self.admin_headers)
         self.assertEqual(ok.status_code, 200)
         got = self.client.get("/settings", headers=self.headers).json()
         self.assertAlmostEqual(got["low_threshold"], 0.18)
@@ -255,7 +302,24 @@ class IntegrationAPITests(unittest.TestCase):
         self.assertEqual(exp_r.json()["explanation"], "On-demand grounded explanation.")
         self.assertEqual(len(exp_r.json()["similar_cases"]), 5)
 
-        self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.headers).status_code, 200)
+        self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.admin_headers).status_code, 200)
+
+        # CSV size limit (413) & row limit (400)
+        with patch("main.MAX_CSV_BYTES", 50):
+            r_big = self.client.post(
+                "/predict-csv",
+                files={"file": ("big.csv", u_bytes, "text/csv")},
+                headers=self.headers,
+            )
+            self.assertEqual(r_big.status_code, 413)
+
+        with patch("main.MAX_CSV_ROWS", 1):
+            r_rows = self.client.post(
+                "/predict-csv",
+                files={"file": ("rows.csv", u_bytes, "text/csv")},
+                headers=self.headers,
+            )
+            self.assertEqual(r_rows.status_code, 400)
 
         r_bad = self.client.post(
             "/predict-csv",
@@ -276,7 +340,7 @@ class IntegrationAPITests(unittest.TestCase):
 
     def test_predict_unsw_and_all_three_routing_outcomes(self):
         self.assertEqual(
-            self.client.put("/settings", json={"low_threshold": 0.20, "high_threshold": 0.75}, headers=self.headers).status_code,
+            self.client.put("/settings", json={"low_threshold": 0.20, "high_threshold": 0.75}, headers=self.admin_headers).status_code,
             200,
         )
 
@@ -291,7 +355,7 @@ class IntegrationAPITests(unittest.TestCase):
                     self.assertEqual(body["routing_decision"], expected_route)
 
         for cid in created:
-            self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.headers).status_code, 200)
+            self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.admin_headers).status_code, 200)
 
 
 if __name__ == "__main__":

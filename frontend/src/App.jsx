@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { path: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
 
-const Layout = ({ children, onLogout }) => {
+const Layout = ({ children, onLogout, user }) => {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -101,7 +101,15 @@ const Layout = ({ children, onLogout }) => {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-white/10">
+        <div className="p-4 border-t border-white/10 space-y-2.5">
+          {user && (
+            <div className="px-3 py-2 rounded-lg bg-white/10 text-xs flex items-center justify-between gap-2">
+              <span className="font-mono text-white truncate">{user.username}</span>
+              <span className="px-2 py-0.5 rounded bg-brand-secondary text-brand-primary font-semibold uppercase text-[10px] shrink-0">
+                {user.role}
+              </span>
+            </div>
+          )}
           <button
             type="button"
             onClick={onLogout}
@@ -145,11 +153,32 @@ const ProtectedRoute = ({ children, token }) => {
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('token'));
+  const [user, setUser] = useState(null);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     setToken(null);
+    setUser(null);
   };
+
+  useEffect(() => {
+    if (!token) {
+      setUser(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .get('/me')
+      .then((res) => {
+        if (!cancelled) setUser(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   useEffect(() => {
     const interceptorId = api.interceptors.response.use(
@@ -160,6 +189,7 @@ function App() {
         if (error.response?.status === 401 && !isAuthEndpoint) {
           localStorage.removeItem('token');
           setToken(null);
+          setUser(null);
         }
         return Promise.reject(error);
       }
@@ -178,14 +208,14 @@ function App() {
           path="*"
           element={
             <ProtectedRoute token={token}>
-              <Layout onLogout={handleLogout}>
+              <Layout onLogout={handleLogout} user={user}>
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/submit" element={<SubmitCase />} />
                   <Route path="/review" element={<ReviewQueue />} />
-                  <Route path="/history" element={<CaseHistory />} />
+                  <Route path="/history" element={<CaseHistory user={user} />} />
                   <Route path="/evaluation" element={<ModelEvaluation />} />
-                  <Route path="/settings" element={<Settings />} />
+                  <Route path="/settings" element={<Settings user={user} />} />
                   <Route path="/case/:id" element={<DecisionResult />} />
                 </Routes>
               </Layout>

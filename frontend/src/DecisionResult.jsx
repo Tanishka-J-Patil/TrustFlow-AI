@@ -73,6 +73,7 @@ const DecisionResult = () => {
     explanation_status,
     model_used,
     human_decision,
+    reviewed_by,
   } = result;
 
   const getRoutingBadge = (decision) => {
@@ -132,7 +133,10 @@ const DecisionResult = () => {
           </Link>
           <h1 className="text-3xl font-bold text-brand-primary">Case Analysis Result</h1>
           <p className="text-slate-500 font-mono text-sm mt-1">
-            {id} {human_decision ? `• Human Decision: ${human_decision}` : ''}
+            {id}
+            {human_decision
+              ? ` • Human Decision: ${human_decision}${reviewed_by ? ` (by ${reviewed_by})` : ''}`
+              : ''}
           </p>
         </div>
         {getRoutingBadge(routing_decision)}

@@ -12,7 +12,8 @@ const RoutingBadge = ({ decision }) => {
   return <span className="text-xs text-slate-600">{decision}</span>;
 };
 
-const CaseHistory = () => {
+const CaseHistory = ({ user }) => {
+  const isAdmin = user?.role === 'admin';
   const navigate = useNavigate();
   const [cases, setCases] = useState([]);
   const [total, setTotal] = useState(0);
@@ -146,7 +147,7 @@ const CaseHistory = () => {
                     <td className="p-4 font-semibold">
                       {c.human_decision ? (
                         <span className={c.human_decision === 'Attack' ? 'text-red-700' : 'text-emerald-700'}>
-                          {c.human_decision} (Human)
+                          {c.human_decision} ({c.reviewed_by ? `by ${c.reviewed_by}` : 'Human'})
                         </span>
                       ) : c.routing_decision === 'AUTO_CLEAR' ? (
                         <span className="text-emerald-700">Normal (Auto)</span>
@@ -164,13 +165,15 @@ const CaseHistory = () => {
                       >
                         <Eye className="w-4 h-4" /> View
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(c.case_id)}
-                        className="text-red-600 hover:underline inline-flex items-center gap-1 font-medium"
-                      >
-                        <Trash2 className="w-4 h-4" /> Delete
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(c.case_id)}
+                          className="text-red-600 hover:underline inline-flex items-center gap-1 font-medium"
+                        >
+                          <Trash2 className="w-4 h-4" /> Delete
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

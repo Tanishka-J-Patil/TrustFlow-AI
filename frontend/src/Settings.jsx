@@ -2,7 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Sliders, Save, RotateCcw, AlertTriangle } from 'lucide-react';
 import api from './api';
 
-const Settings = () => {
+const Settings = ({ user }) => {
+  const isAdmin = user?.role === 'admin';
   const [lowThreshold, setLowThreshold] = useState('');
   const [highThreshold, setHighThreshold] = useState('');
   const [recommendedLow, setRecommendedLow] = useState(null);
@@ -88,6 +89,12 @@ const Settings = () => {
       </div>
 
       <div className="card space-y-6">
+        {user && !isAdmin && (
+          <div className="p-3 rounded-lg bg-brand-secondary/50 border border-brand-primary/20 text-brand-primary text-sm">
+            Signed in as <strong>{user.username}</strong> (role: <code>analyst</code>). Only{' '}
+            <strong>admin</strong> users can modify routing thresholds.
+          </div>
+        )}
         {error && (
           <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
             {error}
@@ -149,6 +156,7 @@ const Settings = () => {
                 min="0"
                 max="0.99"
                 value={lowThreshold}
+                disabled={!isAdmin}
                 onChange={(e) => setLowThreshold(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary"
               />
@@ -164,6 +172,7 @@ const Settings = () => {
                 min="0.01"
                 max="1"
                 value={highThreshold}
+                disabled={!isAdmin}
                 onChange={(e) => setHighThreshold(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary"
               />
@@ -173,7 +182,7 @@ const Settings = () => {
           <div className="flex flex-wrap gap-3 pt-2">
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !isAdmin}
               className="btn-primary inline-flex items-center gap-2"
             >
               <Save className="w-4 h-4" />
@@ -182,6 +191,7 @@ const Settings = () => {
             {recommendedLow !== null && recommendedHigh !== null && (
               <button
                 type="button"
+                disabled={!isAdmin}
                 onClick={() => {
                   setLowThreshold(String(recommendedLow));
                   setHighThreshold(String(recommendedHigh));
