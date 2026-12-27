@@ -76,6 +76,10 @@ def _load_unsw_val_queries() -> List[Dict[str, Any]]:
     ]
 
 
+def _feature_key(feat_dict: Dict[str, Any]) -> tuple:
+    return tuple((k, None if v is None else str(v)) for k, v in sorted(feat_dict.items()))
+
+
 def evaluate_dataset_rag(
     dataset_name: str,
     index_records: List[Dict[str, Any]],
@@ -84,6 +88,16 @@ def evaluate_dataset_rag(
 ) -> Dict[str, Any]:
     rag = RAGEngine(model=emb_model, dataset=dataset_name)
     rag.load_from_records(index_records)
+
+    # Exclude any held-out query whose exact feature vector appears in the index
+    index_feat_keys = {_feature_key(sanitize_json_value(r["input_data"])) for r in index_records}
+    raw_query_count = len(query_records)
+    filtered_queries = [
+        q for q in query_records
+        if _feature_key(sanitize_json_value(q["input_data"])) not in index_feat_keys
+    ]
+    excluded_overlap_count = raw_query_count - len(filtered_queries)
+    query_records = filtered_queries
 
     q_labels = [int(r["attack_label"]) for r in query_records]
     _, llm_queries = train_test_split(
@@ -157,7 +171,10 @@ def evaluate_dataset_rag(
                     **g_check,
                 })
 
-        grounded_pass = sum(1 for g in grounding_checks if g["is_grounded"])
+        available_checks = [g for g in grounding_checks if g["status"] == "available"]
+        grounded_pass = sum(1 for g in available_checks if g["is_grounded"])
+        available_count = len(available_checks)
+        pass_rate = float(grounded_pass / available_count) if available_count > 0 else None
         row_res = {
             "config": cfg["name"],
             "top_k": k,
@@ -165,21 +182,26 @@ def evaluate_dataset_rag(
             "precision_at_k": float(np.mean(precisions)) if precisions else None,
             "mean_similarity": float(np.mean(sims)) if sims else None,
             "num_llm_queries": len(grounding_checks),
+            "available_llm_queries": available_count,
+            "grounding_passed_count": grounded_pass,
             "llm_available_rate": float(llm_available / len(grounding_checks)) if grounding_checks else 0.0,
-            "grounding_pass_rate": float(grounded_pass / len(grounding_checks)) if grounding_checks else 0.0,
+            "grounding_pass_rate": pass_rate,
             "grounding_samples": grounding_checks,
         }
         results.append(row_res)
+        g_str = f"{grounded_pass}/{available_count} ({pass_rate:.2f})" if pass_rate is not None else "0/0 (N/A)"
         print(
             f"[{dataset_name}] {cfg['name']:16s} | P@k={row_res['precision_at_k']} | "
             f"mean_sim={row_res['mean_similarity']} | llm_avail={row_res['llm_available_rate']:.2f} | "
-            f"grounded={row_res['grounding_pass_rate']:.2f}",
+            f"grounded_over_avail={g_str}",
             flush=True,
         )
 
     return {
         "dataset": dataset_name,
         "index_corpus_size": len(index_records),
+        "raw_query_count": raw_query_count,
+        "excluded_overlapping_queries": excluded_overlap_count,
         "heldout_query_size": len(query_records),
         "llm_sample_size": len(llm_queries),
         "cross_dataset_hits": cross_dataset_hits,

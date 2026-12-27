@@ -181,7 +181,7 @@ def generate_grounded_explanation(
             f"An event was classified as '{prediction}'{prob_str}"
             f"{feat_str}"
             f"Retrieved similar historical cases (with feature values): {json.dumps(evidence_payload)}. "
-            "Explain the classification using ONLY the provided evidence and feature values. "
+            "Explain concisely in 2-4 sentences using ONLY the provided evidence and feature values. "
             "Cite exact case_ids, labels, feature values, or similarity scores only if they appear in the retrieved cases above. "
             "Do not invent any case IDs, labels, or scores."
         )
@@ -189,7 +189,7 @@ def generate_grounded_explanation(
         prompt = (
             f"An event was classified as '{prediction}'{prob_str}"
             f"{feat_str}"
-            "No historical cases were retrieved. Explain briefly using ONLY the query features and probability above, "
+            "No historical cases were retrieved. Explain concisely in 2-4 sentences using ONLY the query features and probability above, "
             "and explicitly state that no historical case IDs were retrieved. Do not invent any case IDs or scores."
         )
 
@@ -207,7 +207,7 @@ def generate_grounded_explanation(
                     {"role": "system", "content": system_msg},
                     {"role": "user", "content": prompt},
                 ],
-                max_tokens=800,
+                max_tokens=2000,
                 temperature=0,
             )
             content = (response.choices[0].message.content or "").strip()

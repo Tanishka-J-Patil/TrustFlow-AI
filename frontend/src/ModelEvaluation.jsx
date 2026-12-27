@@ -372,7 +372,13 @@ const ModelEvaluation = () => {
                     </td>
                     <td className="p-3.5 font-mono">{(r.llm_available_rate * 100).toFixed(0)}%</td>
                     <td className="p-3.5 font-mono font-bold text-emerald-700">
-                      {(r.grounding_pass_rate * 100).toFixed(0)}%
+                      {r.grounding_pass_rate !== null
+                        ? `${(r.grounding_pass_rate * 100).toFixed(0)}%${
+                            r.available_llm_queries !== undefined
+                              ? ` (${r.grounding_passed_count}/${r.available_llm_queries})`
+                              : ''
+                          }`
+                        : 'N/A'}
                     </td>
                   </tr>
                 ))}
