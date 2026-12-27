@@ -15,7 +15,7 @@
 - **Cross-Split Duplicate Leakage Removal**: Ignoring `id`, `attack_cat`, and `label`, the combined dataset contains **103,989 duplicate feature vectors**. Dropping duplicates (`keep='first'`) leaves **153,684 unique rows**.
 
 ## Reproducible Splits & Subsampling
-- Because 153,684 rows × 100+ model fits is heavy for local iteration, `scripts/prepare_unsw_nb15.py` takes a **stratified subsample of 40,000 deduplicated rows** (`random_state=42`) and performs a **stratified 70 / 15 / 15 split**:
+- `scripts/prepare_unsw_nb15.py` takes a **stratified subsample of 40,000 deduplicated rows** (`random_state=42`) and performs a **stratified 70 / 15 / 15 split**:
   - `data/unsw_nb15/splits/train.csv`: **28,000 rows** (`15,604` Normal / `12,396` Attack, 44.27% positive)
   - `data/unsw_nb15/splits/val.csv`: **6,000 rows** (`3,343` Normal / `2,657` Attack, 44.28% positive)
   - `data/unsw_nb15/splits/test.csv`: **6,000 rows** (`3,344` Normal / `2,656` Attack, 44.27% positive)
@@ -36,6 +36,5 @@ All preprocessing statistics (medians, `[0.5%, 99.5%]` clip bounds, top-K catego
 12. `rate` (0.0318)
 
 ## Limitations
-- **Synthetic/lab-captured benchmark**: UNSW-NB15 was generated in a 2015 cyber range testbed (IXIA PerfectStorm) and does not reflect modern encrypted enterprise traffic or zero-day protocols.
-- **Subsampling & Deduplication**: Deduplicating removes repeated flow bursts (e.g., `Generic` DNS floods), shifting class balance from 63.9% Attack (raw) to 44.3% Attack (deduplicated).
-- **Schema Separation**: UNSW-NB15 features are completely distinct from the 12-feature synthetic Demo schema (`trustflow_cybersecurity_event_dataset_2000_full.csv`), so the two pipelines are never mixed or mapped onto each other.
+- **Lab-captured benchmark**: UNSW-NB15 was generated in a 2015 cyber-range testbed (IXIA PerfectStorm) and does not reflect modern encrypted enterprise traffic.
+- **12-Feature Overlap**: Deduplicating on all 42 features leaves `409` validation rows and `413` test rows whose 12-feature projection matches a training row; `artifacts/unsw_nb15/routing_eval.json` and `docs/EXPERIMENTS.md` report metrics both with and without those rows.

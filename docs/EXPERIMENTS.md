@@ -1,32 +1,27 @@
 # TrustFlow AI — Experiment Log & Reproducibility Guide
 
-All metrics reported here are **measured directly from saved JSON artifacts** in `artifacts/` and `metrics.json`. No results are fabricated or extrapolated.
+All metrics reported here are **measured directly from saved JSON artifacts** in `artifacts/`. No results are fabricated or extrapolated.
 
 ---
 
-## 1. Datasets
+## 1. Dataset: UNSW-NB15 (`data/unsw_nb15/splits/`)
 
-### A. Demo Synthetic Dataset (`trustflow_cybersecurity_event_dataset_2000_full.csv`)
-- **Rows / Features**: 2,000 rows (`1,400` Normal / `600` Attack, 30.0% positive), 12 features (`network_bytes`, `connection_duration_sec`, `failed_login_count`, `unique_ports_contacted`, `outbound_connections`, `unusual_login_hour`, `payload_size_kb`, `reputation_score`, `previous_incidents`, `connection_frequency`, `protocol_type`, `is_foreign_location`).
-- **Missing Values**: 390 missing entries (`reputation_score`: 90, `payload_size_kb`: 80, `connection_duration_sec`: 70, `connection_frequency`: 60, `network_bytes`: 50, `failed_login_count`: 40).
-- **Limitations**: Small, likely synthetic benchmark with weak signal separability (best test F1 = `0.4125`, ROC-AUC = `0.6594`; validation calibration Brier = `0.1957`). Kept for the Demo schema form and RAG historical corpus; not representative of real network intrusion traffic.
-
-### B. Real UNSW-NB15 Dataset (`data/unsw_nb15/splits/`)
-- **Raw Combined**: 257,673 rows (`82,332` + `175,341`), 45 columns (`id` and `attack_cat` dropped).
-- **Deduplication & Subsampling**: 103,989 duplicate feature rows removed (`153,684` unique), stratified subsample of **40,000 rows** (`random_state=42`), split stratified 70/15/15:
+- **Raw Combined**: `257,673` rows (`82,332` + `175,341`), 45 columns (`id` and `attack_cat` dropped).
+- **Deduplication & Subsampling**: `103,989` duplicate 42-feature rows removed (`153,684` unique), stratified subsample of **`40,000` rows** (`random_state=42`), split stratified 70/15/15:
   - Train: `28,000` (`15,604` Normal / `12,396` Attack)
   - Validation: `6,000` (`3,343` Normal / `2,657` Attack)
   - Test: `6,000` (`3,344` Normal / `2,656` Attack)
+- **TRAIN-Selected 12 Features**: `sttl`, `ct_state_ttl`, `tcprtt`, `dttl`, `ct_srv_dst`, `ackdat`, `dload`, `ct_dst_src_ltm`, `synack`, `dinpkt`, `sbytes`, `rate`.
 - **Source Artifact**: `artifacts/unsw_nb15/dataset_summary.json`
 
-**Reproduce Phase 1 Splits & Preprocessing**:
+**Reproduce Splits & TRAIN Preprocessing**:
 ```powershell
 .\venv\Scripts\python.exe scripts\prepare_unsw_nb15.py
 ```
 
 ---
 
-## 2. ML Experiments (Phase 2 — UNSW-NB15 Reduced 12 Features)
+## 2. ML Experiments (UNSW-NB15 Reduced 12 Features)
 
 All 6 models were trained on identical splits (`train=28,000`, `val=6,000`, `test=6,000`), tuned strictly on **Validation F1**, and evaluated **once on Test**.
 
@@ -41,10 +36,6 @@ All 6 models were trained on identical splits (`train=28,000`, `val=6,000`, `tes
 | **XGBoost** *(selected)* | **No** | `depth=6, lr=0.1` | **0.8909** | **0.8992** | **0.8916** | 0.8791 | 0.8853 | 0.9735 | **0.9680** | `[[3060, 284], [321, 2335]]` |
 | XGBoost | Yes | `depth=6, lr=0.1, spw=1.2588` | 0.8887 | 0.8990 | 0.8763 | 0.8987 | **0.8874** | **0.9736** | 0.9679 | `[[3007, 337], [269, 2387]]` |
 
-### Notable Negative / Diagnostic Findings
-- Balancing Logistic Regression improved Test F1 (`0.7523` → `0.7922`) via higher recall, but **degraded** Test ROC-AUC (`0.8573` → `0.8518`) and Test PR-AUC (`0.7703` → `0.7552`).
-- Linear models lag tree ensembles by ~0.09–0.13 F1 and ~0.20 PR-AUC due to non-linear interactions across TTL, load, and TCP timing features.
-
 ### Feature Ablation (Test Set)
 
 | Configuration | Raw Features | Val F1 | Test Acc | Test F1 | Test ROC-AUC | Test PR-AUC |
@@ -54,24 +45,11 @@ All 6 models were trained on identical splits (`train=28,000`, `val=6,000`, `tes
 | Reduced minus TTL group (`-sttl, -dttl, -ct_state_ttl`, `xgb_balanced`) | 9 | 0.8880 | 0.8967 | 0.8845 | 0.9717 | 0.9654 |
 | Reduced minus TCP-RTT group (`-tcprtt, -synack, -ackdat`, `xgb_unbalanced`) | 9 | 0.8899 | 0.9003 | 0.8861 | 0.9747 | 0.9683 |
 
-*(Observation: Dropping the 3 redundant TCP handshake timing features slightly improved test PR-AUC `0.9680` → `0.9683` and F1 `0.8853` → `0.8861`, whereas dropping the TTL group degraded all metrics.)*
-
-### Demo Pipeline Baseline (`metrics.json`, 2,000-row synthetic split: 1400/300/300)
-- `XGBoost (Balanced)` *(selected)*: Acc `0.6867`, Prec `0.4714`, Rec `0.3667`, F1 `0.4125`, ROC-AUC `0.6594`
-- `Random Forest (Balanced)`: Acc `0.6700`, Prec `0.4308`, Rec `0.3111`, F1 `0.3613`, ROC-AUC `0.6658`
-- `XGBoost (Unbalanced)`: Acc `0.6867`, Prec `0.4565`, Rec `0.2333`, F1 `0.3088`, ROC-AUC `0.6548`
-- `Random Forest (Unbalanced)`: Acc `0.6900`, Prec `0.4516`, Rec `0.1556`, F1 `0.2314`, ROC-AUC `0.6471`
-
-**Reproduce Demo Pipeline**:
-```powershell
-.\venv\Scripts\python.exe ml_pipeline.py
-```
-
 ---
 
-## 3. Probability Calibration (Phase 3 — Validation-Only Fit)
+## 3. Probability Calibration (Validation-Only Fit)
 
-Fitted on `val` (`6,000` rows) for the selected `xgb_unbalanced` UNSW-NB15 Reduced model and evaluated once on `test` (`6,000` rows). Selection rule: **minimum validation Brier score** (tie-break: validation ECE, 10 uniform bins).
+Fitted on `val` (`6,000` rows) for `xgb_unbalanced` and evaluated once on `test` (`6,000` rows). Selection rule: **minimum validation Brier score** (tie-break: validation ECE, 10 uniform bins).
 
 **Source Artifact**: `artifacts/unsw_nb15/calibration_results.json`
 
@@ -83,51 +61,44 @@ Fitted on `val` (`6,000` rows) for the selected `xgb_unbalanced` UNSW-NB15 Reduc
 
 ---
 
-## 4. Confidence Routing Evaluation (Phase 4)
+## 4. Confidence Routing Evaluation & 12-Feature Overlap Check
 
 Grid sweep over `low_threshold` (`0.05..0.40`) and `high_threshold` (`0.55..0.95`) on **calibrated validation probabilities**.
-- **Selection Rule**: Maximize `automation_rate` subject to `automated_error_rate <= 2.0%`.
+- **Selection Rule**: Maximize `automation_rate` subject to `automated_error_rate <= 2.0%`; if no pair satisfies the cap, fall back to `(low=0.0, high=1.0)` (100% `HUMAN_REVIEW`).
 - **Selected Operating Point**: `low_threshold = 0.20`, `high_threshold = 0.75`.
 
 **Source Artifact**: `artifacts/unsw_nb15/routing_eval.json`
 
-| Split | Automation Rate | Human Review Rate | Automated Error Rate | False Clears (count / % of cleared) | False Escalates (count / % of escalated) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Validation** (`N=6,000`) | 75.28% (`4,517`) | 24.72% (`1,483`) | 1.99% (`90/4,517`) | 19 (`0.77%`) | 71 (`3.48%`) |
-| **Test (1x final)** (`N=6,000`) | **75.90%** (`4,554`) | **24.10%** (`1,446`) | **1.69%** (`77/4,554`) | **17 (`0.68%`)** | **60 (`2.95%`)** |
+| Split Subset | N | Acc | F1 | ROC-AUC | PR-AUC | Automation Rate | Human Review Rate | Automated Error Rate | False Clears / Escalates |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Validation (All)** | 6,000 | 0.9030 | 0.8909 | 0.9719 | 0.9643 | 75.28% | 24.72% | 1.99% | `19` (`0.77%`) / `71` (`3.48%`) |
+| **Val (No train 12-feat dup)** | 5,591 | 0.9013 | 0.8849 | 0.9705 | 0.9598 | 74.98% | 25.02% | 2.12% | `18` (`0.75%`) / `71` (`3.94%`) |
+| **Test (All, 1x final)** | 6,000 | 0.8992 | 0.8853 | 0.9735 | 0.9680 | **75.90%** | **24.10%** | **1.69%** | `17` (`0.68%`) / `60` (`2.95%`) |
+| **Test (No train 12-feat dup)** | 5,587 | 0.8989 | 0.8811 | 0.9730 | 0.9651 | 76.02% | 23.98% | 1.81% | `17` (`0.70%`) / `60` (`3.31%`) |
 
-**Reproduce Phases 2–4**:
+*(Note: `409` validation rows and `413` test rows share an identical 12-feature vector with a row in `train.csv` because deduplication ran on all 42 raw features.)*
+
+**Reproduce ML, Calibration & Routing Experiments**:
 ```powershell
 .\venv\Scripts\python.exe scripts\run_experiments.py
 ```
 
 ---
 
-## 5. RAG Evaluation (Phase 5)
+## 5. RAG Retrieval & Grounding Evaluation (`artifacts/rag_eval.json`)
 
-Evaluated on an 80/20 stratified split of the 2,000-row `historical_cases` corpus (`1,600` index vectors, `400` held-out retrieval queries, `10` stratified queries per config for live Groq `openai/gpt-oss-20b` grounding checks).
+- **Index**: `2,000` stratified rows from `data/unsw_nb15/splits/train.csv`.
+- **Queries**: `500` stratified rows from `data/unsw_nb15/splits/val.csv`, excluding `10` queries whose 12-feature vector matched the index → **`490` zero-overlap validation queries**.
+- **Random-Retrieval Baseline**: Analytical `P@k = 0.5070`.
+- **LLM Grounding Sample**: `10` stratified queries per config (`30` live Groq calls with `reasoning_effort="low"` and `max_tokens=2000`), with grounding scored strictly over `status == "available"` responses.
 
-**Source Artifact**: `artifacts/rag_eval.json`
+| Config | Top-k | Queries | Precision@k | Mean Cosine Similarity | LLM Available | Grounded (`passed / available`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `R0_no_retrieval` | 0 | 490 | — | — | 10 / 10 (100%) | 10 / 10 (**100%**) |
+| `R1_top3` | 3 | 490 | **0.7952** | 0.9961 | 10 / 10 (100%) | 9 / 10 (**90%**) |
+| `R2_top5` | 5 | 490 | **0.7943** | 0.9959 | 10 / 10 (100%) | 9 / 10 (**90%**) |
 
-| Config | Top-k | Retrieval Queries | Precision@k | Mean Cosine Similarity | LLM Queries | LLM Available Rate | Grounding Pass Rate |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `R0_no_retrieval` | 0 | 400 | — | — | 10 | 100% | 100% |
-| `R1_top3` | 3 | 400 | 0.5842 | 0.9965 | 10 | 80% | 100% |
-| `R2_top5` | 5 | 400 | 0.5915 | 0.9963 | 10 | 90% | 100% |
-
-### Honest Findings from RAG Evaluation
-- **Embedding saturation**: Generic sentence embeddings (`all-MiniLM-L6-v2`) on `"key: value, ..."` tabular strings cluster near `0.996` cosine similarity across pairs, yielding modest neighbor label agreement (`precision@5 = 0.5915`).
-- **LLM availability**: Groq `openai/gpt-oss-20b` occasionally returned empty output within the token cap (`80%` available in R1, `90%` in R2); the resilient fallback (`explanation_status="unavailable"`) preserved prediction and routing without failing requests.
-- **Grounding**: Across all 30 sampled queries, `100%` passed the rule-based check (no fabricated case IDs, similarity scores, or ungrounded evidence labels).
-
-**Reproduce Phase 5**:
+**Reproduce RAG Evaluation**:
 ```powershell
 .\venv\Scripts\python.exe scripts\evaluate_rag.py
 ```
-
----
-
-## 6. Measured vs. Not Yet Measured
-
-- **Measured**: All dataset split counts, 6-model comparisons, feature ablations, Platt/Isotonic calibration metrics, routing trade-off sweep and single Test evaluation, RAG `P@k` / similarity / grounding checks, 14 unit & integration tests (`tests/test_trustflow.py`), and `oxlint` + `vite build`.
-- **Not Yet Measured**: `docker compose up` runtime build/startup inside a Docker daemon (Docker build/compose files are authored and reviewed, not executed locally here); live human SOC analyst turnaround time or production traffic throughput.
