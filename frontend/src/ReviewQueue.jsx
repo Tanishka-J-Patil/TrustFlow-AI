@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, Check, X, Clock, RefreshCw, Search, Info } from 'lucide-react';
+import { ShieldAlert, Check, X, Clock, RefreshCw, Search, Info, Sparkles } from 'lucide-react';
 import api from './api';
 
 const ReviewQueue = () => {
   const [cases, setCases] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [explainingId, setExplainingId] = useState(null);
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
 
@@ -35,6 +36,19 @@ const ReviewQueue = () => {
       setCases((prev) => prev.filter((c) => c.case_id !== caseId));
     } catch (err) {
       setActionError(err.response?.data?.detail || 'Failed to submit human decision.');
+    }
+  };
+
+  const handleGenerateExplanation = async (caseId) => {
+    setActionError(null);
+    setExplainingId(caseId);
+    try {
+      const res = await api.post(`/case/${caseId}/explain`);
+      setCases((prev) => prev.map((c) => (c.case_id === caseId ? res.data : c)));
+    } catch (err) {
+      setActionError(err.response?.data?.detail || 'Failed to generate explanation.');
+    } finally {
+      setExplainingId(null);
     }
   };
 
@@ -142,13 +156,28 @@ const ReviewQueue = () => {
                     </div>
 
                     <div className="bg-brand-surface p-3.5 rounded-lg border border-slate-200">
-                      <h3 className="text-xs font-bold text-brand-primary uppercase tracking-wider mb-1.5">
-                        AI Explanation
-                      </h3>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <h3 className="text-xs font-bold text-brand-primary uppercase tracking-wider">
+                          AI Explanation
+                        </h3>
+                        {unavail && (
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateExplanation(c.case_id)}
+                            disabled={explainingId === c.case_id}
+                            className="btn-secondary px-2.5 py-1 text-xs inline-flex items-center gap-1"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            {explainingId === c.case_id ? 'Generating...' : 'Generate Explanation'}
+                          </button>
+                        )}
+                      </div>
                       {unavail ? (
                         <p className="text-xs text-amber-800 flex items-center gap-1.5">
                           <Info className="w-4 h-4 shrink-0" />
-                          Explanation unavailable — classify using event features above.
+                          {c.explanation_status === 'not_generated'
+                            ? 'Explanation not generated yet (from CSV batch) — click Generate Explanation or classify using features above.'
+                            : 'Explanation unavailable — classify using event features above.'}
                         </p>
                       ) : (
                         <p className="text-sm text-slate-700 leading-relaxed">{c.explanation}</p>

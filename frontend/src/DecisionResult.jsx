@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useParams, Link } from 'react-router-dom';
-import { ShieldCheck, ShieldAlert, AlertTriangle, ArrowLeft, Info } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, AlertTriangle, ArrowLeft, Info, Sparkles } from 'lucide-react';
 import api from './api';
 
 const DecisionResult = () => {
@@ -10,8 +10,10 @@ const DecisionResult = () => {
 
   const [fetchedResult, setFetchedResult] = useState(null);
   const [loading, setLoading] = useState(!stateResult);
+  const [explaining, setExplaining] = useState(false);
+  const [explainError, setExplainError] = useState(null);
   const [error, setError] = useState(null);
-  const result = stateResult || fetchedResult;
+  const result = fetchedResult || stateResult;
 
   useEffect(() => {
     if (stateResult || !id) return;
@@ -103,9 +105,23 @@ const DecisionResult = () => {
   const highPct = Math.max(lowPct, Math.min(100, high_threshold * 100));
   const isExplanationUnavailable =
     explanation_status === 'unavailable' ||
+    explanation_status === 'not_generated' ||
     !explanation ||
     explanation.startsWith('Explanation unavailable') ||
     explanation.startsWith('Error:');
+
+  const handleGenerateExplanation = async () => {
+    setExplaining(true);
+    setExplainError(null);
+    try {
+      const res = await api.post(`/case/${id}/explain`);
+      setFetchedResult(res.data);
+    } catch (err) {
+      setExplainError(err.response?.data?.detail || 'Failed to generate explanation.');
+    } finally {
+      setExplaining(false);
+    }
+  };
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
@@ -205,17 +221,39 @@ const DecisionResult = () => {
             </div>
           </div>
 
-          <div className="bg-white p-4 rounded-xl border border-brand-primary/15">
-            <span className="text-xs text-brand-primary uppercase font-bold tracking-wider mb-2 block">
-              Generated Reasoning
-            </span>
+          <div className="bg-white p-4 rounded-xl border border-brand-primary/15 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-brand-primary uppercase font-bold tracking-wider">
+                Generated Reasoning
+              </span>
+              {isExplanationUnavailable && (
+                <button
+                  type="button"
+                  onClick={handleGenerateExplanation}
+                  disabled={explaining}
+                  className="btn-secondary px-2.5 py-1 text-xs inline-flex items-center gap-1"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {explaining ? 'Generating...' : 'Generate Explanation'}
+                </button>
+              )}
+            </div>
+            {explainError && (
+              <div className="p-2 rounded bg-red-50 border border-red-200 text-red-800 text-xs">
+                {explainError}
+              </div>
+            )}
             {isExplanationUnavailable ? (
               <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
                 <Info className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold">Explanation unavailable</p>
+                  <p className="font-semibold">
+                    {explanation_status === 'not_generated'
+                      ? 'Explanation not generated yet'
+                      : 'Explanation unavailable'}
+                  </p>
                   <p className="mt-0.5 text-amber-800">
-                    {explanation || 'LLM reasoning could not be generated; prediction and routing remain valid.'}
+                    {explanation || 'Click "Generate Explanation" to retrieve similar historical cases and create grounded reasoning.'}
                   </p>
                 </div>
               </div>

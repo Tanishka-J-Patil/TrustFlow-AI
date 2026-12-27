@@ -36,7 +36,7 @@ const SubmitCase = () => {
 
   // CSV state (persisted by default)
   const [csvFile, setCsvFile] = useState(null);
-  const [persistCsv, setPersistCsv] = useState(false);
+  const [persistCsv, setPersistCsv] = useState(true);
   const [csvResult, setCsvResult] = useState(null);
 
   useEffect(() => {
@@ -384,9 +384,24 @@ const SubmitCase = () => {
                           {r.status === 'ok' ? <RoutingBadge decision={r.routing_decision} /> : '—'}
                         </td>
                         <td className="p-3.5 text-xs text-slate-600">
-                          {r.status === 'ok'
-                            ? `${r.predicted_label} (${r.case_id})`
-                            : r.errors?.join('; ')}
+                          {r.status === 'ok' ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <span>
+                                {r.predicted_label} ({r.case_id})
+                              </span>
+                              {r.persisted && (
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/case/${r.case_id}`)}
+                                  className="text-brand-primary font-semibold hover:underline shrink-0"
+                                >
+                                  Open &amp; Explain
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            r.errors?.join('; ')
+                          )}
                         </td>
                       </tr>
                     ))}

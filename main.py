@@ -315,7 +315,7 @@ def predict_event(data: UNSWReducedFeatures, user: str = Depends(get_current_use
 @app.post("/predict-csv")
 async def predict_csv(
     file: UploadFile = File(...),
-    persist: bool = Query(False),
+    persist: bool = Query(True),
     user: str = Depends(get_current_user),
 ):
     raw_bytes = await file.read()
@@ -359,19 +359,21 @@ async def predict_csv(
             if persist:
                 db_doc = {
                     **row_res,
+                    "persisted": True,
                     "low_threshold": batch_out["low_threshold"],
                     "high_threshold": batch_out["high_threshold"],
                     "model_used": batch_out["model_used"],
                     "top_contributing_features": top_features,
                     "similar_cases": [],
                     "evidence_relevance": 0.0,
-                    "explanation": "Explanation unavailable: batch CSV mode skips per-row LLM generation.",
-                    "explanation_status": "unavailable",
+                    "explanation": None,
+                    "explanation_status": "not_generated",
                     "human_decision": None,
                     "created_at": _utc_now_iso(),
                     "reviewed_at": None,
                 }
                 db.cases.insert_one(db_doc)
+            row_res["persisted"] = bool(persist)
             valid_map[row_idx] = row_res
 
     combined_results = []
@@ -391,6 +393,7 @@ async def predict_csv(
     low_t, high_t = _get_thresholds()
     return sanitize_json_value({
         "dataset": "unsw_nb15",
+        "persisted": bool(persist),
         "model_used": unsw_artifacts["model_name"],
         "calibrator_used": unsw_artifacts["cal_method"],
         "low_threshold": low_t,
@@ -551,6 +554,47 @@ def get_case_detail(case_id: str, user: str = Depends(get_current_user)):
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
     return sanitize_json_value(case)
+
+
+@app.post("/case/{case_id}/explain")
+def generate_case_explanation(case_id: str, user: str = Depends(get_current_user)):
+    case = db.cases.find_one({"case_id": case_id}, {"_id": 0})
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    if rag_engine.embedding_matrix is None:
+        try:
+            init_rag_engines(db)
+        except Exception:
+            pass
+
+    record = case.get("input_data") or {}
+    pred_label = case.get("predicted_label")
+    if not pred_label:
+        _, pred_label = route_probability(
+            float(case.get("attack_probability", 0.5)),
+            float(case.get("low_threshold", unsw_artifacts["low_threshold"])),
+            float(case.get("high_threshold", unsw_artifacts["high_threshold"])),
+        )
+
+    similar_cases, relevance = rag_engine.retrieve(record, top_k=5)
+    explanation, explanation_status = generate_grounded_explanation(
+        prediction=pred_label,
+        evidence=similar_cases,
+        query_features=record,
+        attack_probability=case.get("attack_probability"),
+    )
+
+    update_fields = {
+        "similar_cases": similar_cases,
+        "evidence_relevance": relevance,
+        "explanation": explanation,
+        "explanation_status": explanation_status,
+        "explanation_generated_at": _utc_now_iso(),
+    }
+    db.cases.update_one({"case_id": case_id}, {"$set": update_fields})
+    updated = db.cases.find_one({"case_id": case_id}, {"_id": 0})
+    return sanitize_json_value(updated)
 
 
 @app.delete("/case/{case_id}")

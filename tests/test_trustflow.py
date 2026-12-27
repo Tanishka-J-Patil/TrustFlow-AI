@@ -237,9 +237,25 @@ class IntegrationAPITests(unittest.TestCase):
         )
         self.assertEqual(r_u.status_code, 200, r_u.text)
         body = r_u.json()
+        self.assertTrue(body["persisted"])
         self.assertEqual(body["summary"]["total_rows"], 2)
         self.assertEqual(body["summary"]["valid_rows"], 1)
         self.assertEqual(body["summary"]["invalid_rows"], 1)
+
+        # Persisted CSV row has explanation_status == 'not_generated' and can be explained on demand
+        cid = body["results"][0]["case_id"]
+        det = self.client.get(f"/case/{cid}", headers=self.headers)
+        self.assertEqual(det.status_code, 200)
+        self.assertEqual(det.json()["explanation_status"], "not_generated")
+
+        with patch("main.generate_grounded_explanation", return_value=("On-demand grounded explanation.", "available")):
+            exp_r = self.client.post(f"/case/{cid}/explain", headers=self.headers)
+        self.assertEqual(exp_r.status_code, 200, exp_r.text)
+        self.assertEqual(exp_r.json()["explanation_status"], "available")
+        self.assertEqual(exp_r.json()["explanation"], "On-demand grounded explanation.")
+        self.assertEqual(len(exp_r.json()["similar_cases"]), 5)
+
+        self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.headers).status_code, 200)
 
         r_bad = self.client.post(
             "/predict-csv",
