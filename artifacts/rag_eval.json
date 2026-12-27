@@ -4,15 +4,15 @@
   "dataset": "unsw_nb15",
   "index_corpus_size": 2000,
   "raw_query_count": 500,
-  "excluded_overlapping_queries": 10,
-  "heldout_query_size": 490,
+  "excluded_overlapping_queries": 0,
+  "heldout_query_size": 500,
   "llm_sample_size": 10,
-  "random_baseline_p_at_k": 0.5070408163265306,
+  "random_baseline_p_at_k": 0.511476,
   "results": [
     {
       "config": "R0_no_retrieval",
       "top_k": 0,
-      "num_retrieval_queries": 490,
+      "num_retrieval_queries": 500,
       "precision_at_k": null,
       "mean_similarity": null,
       "num_llm_queries": 10,
@@ -22,9 +22,9 @@
       "grounding_pass_rate": 1.0,
       "grounding_samples": [
         {
-          "case_id": "UNSW_VAL_00076",
+          "case_id": "UNSW_VAL_01294",
           "status": "available",
-          "explanation_preview": "The event was classified as **Normal** based on its observed features: a source\u2011to\u2011destination TTL of\u202f31, destination TTL of\u202f29, low round\u2011trip time (tcprtt\u202f0.0757\u202fs) and acknowled",
+          "explanation_preview": "The event was classified as **Normal** because the observed traffic characteristics\u2014such as a short TTL of 254, a low number of SYN\u2011ACK packets (0.0), and no data payload (dload\u202f=\u202f",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -33,9 +33,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00394",
+          "case_id": "UNSW_VAL_04841",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** based on its observed features: a short source\u2011to\u2011target TTL (sttl\u202f=\u202f254) and destination TTL (dttl\u202f=\u202f252), low TCP round\u2011trip time (tcprtt\u202f\u2248\u202f0.14\u202f",
+          "explanation_preview": "The event was classified as **Normal** because the observed traffic characteristics\u2014such as a moderate TTL value (254), a low TCP round\u2011trip time (0.154654\u202fs), and a modest packet ",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -44,9 +44,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02608",
+          "case_id": "UNSW_VAL_05766",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** based on its observed features: a short source\u2011to\u2011destination TTL (sttl\u202f=\u202f31) and destination TTL (dttl\u202f=\u202f29), very low round\u2011trip times (tcprtt\u202f\u2248\u202f",
+          "explanation_preview": "The event shows a short TTL (sttl\u202f=\u202f254) and a very low destination TTL (dttl\u202f=\u202f252), suggesting a packet that has traversed few hops, a pattern often seen in malicious traffic. Th",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -55,9 +55,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_01350",
+          "case_id": "UNSW_VAL_00741",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** based on its observed feature values: a short source\u2011to\u2011destination TTL (sttl\u202f=\u202f254) and destination TTL (dttl\u202f=\u202f252), low TCP round\u2011trip time (tcp",
+          "explanation_preview": "The event was labeled **Normal** because the observed traffic characteristics\u2014such as a short TTL of 254, a low TCP round\u2011trip time (0.16287\u202fs), modest data load (4758.37\u202fbytes), a",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -66,9 +66,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02654",
+          "case_id": "UNSW_VAL_02099",
           "status": "available",
-          "explanation_preview": "The event was classified as **Attack** based on its observed features: a short source\u2011to\u2011destination TTL (sttl\u202f=\u202f254) and destination TTL (dttl\u202f=\u202f252), low TCP round\u2011trip time (tcp",
+          "explanation_preview": "The event was classified as **Normal** because the observed traffic characteristics\u2014such as a short TTL of 31, a low TCP round\u2011trip time (0.000656\u202fs), a modest packet rate (156\u202fbyt",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -77,9 +77,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00319",
+          "case_id": "UNSW_VAL_04386",
           "status": "available",
-          "explanation_preview": "The event was labeled **Attack** based on its network\u2011traffic characteristics: a very low source\u2011to\u2011destination TTL difference (sttl\u202f=\u202f254, dttl\u202f=\u202f252), a short connection\u2011state TT",
+          "explanation_preview": "The event was classified as **Normal** because the observed traffic characteristics\u2014such as a short TTL of 31, a low TCP round\u2011trip time of 0.000665\u202fs, and a modest packet count of",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -88,9 +88,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02872",
+          "case_id": "UNSW_VAL_02250",
           "status": "available",
-          "explanation_preview": "The event was classified as **Normal** based on its observed features: a low source\u2011to\u2011destination TTL difference (sttl\u202f=\u202f254, dttl\u202f=\u202f252), short connection\u2011state TTL (ct_state_ttl",
+          "explanation_preview": "The event was classified as **Attack** because the combination of features indicates suspicious activity: a short TTL (62) and low TCP RTT (0.112\u202fs) suggest rapid, possibly automat",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -99,9 +99,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_04846",
+          "case_id": "UNSW_VAL_04047",
           "status": "available",
-          "explanation_preview": "The event was classified as **Attack** based on its observed network characteristics: a source\u2011to\u2011destination TTL of 254, destination TTL of 252, a very short TCP round\u2011trip time (",
+          "explanation_preview": "The event was classified as **Attack** because the combination of features indicates a suspicious pattern: a short TTL (62) and low destination TTL (252) suggest a rapid, possibly ",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -110,9 +110,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00936",
+          "case_id": "UNSW_VAL_02941",
           "status": "available",
-          "explanation_preview": "The event was classified as **Attack** based on its feature values: a very high source\u2011to\u2011destination byte count (sbytes\u202f=\u202f1446), a large flow rate (rate\u202f\u2248\u202f200\u202f000), low TTL values",
+          "explanation_preview": "The event was classified as **Attack** because the feature set indicates a high\u2011rate, short\u2011TTL connection that is typical of malicious traffic.  \n- The `sttl` of 254 and `dttl` of",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -121,9 +121,9 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_04734",
+          "case_id": "UNSW_VAL_00464",
           "status": "available",
-          "explanation_preview": "The event was classified as **Normal** based on its observed features: a short source\u2011to\u2011destination TTL (sttl\u202f=\u202f31) and destination TTL (dttl\u202f=\u202f29), very low round\u2011trip times (tcp",
+          "explanation_preview": "The event was classified as **Normal** based on the provided features.  \nKey indicators include a short TTL of 31, a low TCP RTT of 0.000733\u202fs, and a modest packet rate of 85.61\u202fpa",
           "cited_case_ids": [],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -136,64 +136,85 @@
     {
       "config": "R1_top3",
       "top_k": 3,
-      "num_retrieval_queries": 490,
-      "precision_at_k": 0.7952380952380953,
-      "mean_similarity": 0.996078333765471,
+      "num_retrieval_queries": 500,
+      "precision_at_k": 0.8,
+      "mean_similarity": 0.9958877123594284,
       "num_llm_queries": 10,
       "available_llm_queries": 10,
-      "grounding_passed_count": 9,
+      "grounding_passed_count": 10,
       "llm_available_rate": 1.0,
-      "grounding_pass_rate": 0.9,
+      "grounding_pass_rate": 1.0,
       "grounding_samples": [
         {
-          "case_id": "UNSW_VAL_00076",
+          "case_id": "UNSW_VAL_01294",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature pattern closely matches three historical Normal cases:\u202fUNSW_TR_19503 (similarity\u202f0.9941),\u202fUNSW_TR_19897 (similarity\u202f0.9937) and",
+          "explanation_preview": "The query was labeled \u201cNormal\u201d even though it closely matches three attack cases. Two high\u2011similarity cases (UNSW_TR_26841, similarity\u202f0.9989, and UNSW_TR_12771, similarity\u202f0.9986)",
           "cited_case_ids": [
-            "UNSW_TR_19503",
-            "UNSW_TR_19897",
-            "UNSW_TR_07410"
+            "UNSW_TR_26841",
+            "UNSW_TR_12771",
+            "UNSW_TR_13138"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9941",
-            "0.9937",
-            "0.9935"
+            "0.9989",
+            "0.9986",
+            "0.998"
           ],
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00394",
+          "case_id": "UNSW_VAL_04841",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector is almost identical to the historical case **UNSW_TR_17444**, which was also judged \u201cNormal\u201d by a human analyst (similar",
+          "explanation_preview": "The query event is classified as **Normal**.  \nIt is highly similar to three historical cases:  \n- **UNSW_TR_06345** (similarity\u202f0.9957, attack_label\u202f0, human_decision\u202fNormal) with",
           "cited_case_ids": [
-            "UNSW_TR_17444",
-            "UNSW_TR_13400",
-            "UNSW_TR_12218"
+            "UNSW_TR_06345",
+            "UNSW_TR_03270",
+            "UNSW_TR_09163"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9971"
+            "0.9957",
+            "0.9956",
+            "0.9956"
           ],
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02608",
+          "case_id": "UNSW_VAL_05766",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector is almost identical to several previously\u2011verified normal cases. It matches\u202fUNSW_TR_02346 (similarity\u202f0.9971),\u202fUNSW_TR_0",
+          "explanation_preview": "The query event is labeled \u201cAttack\u201d and its feature vector is very close to the historical case **UNSW_TR_06764** (similarity\u202f0.9945), which also has an \u201cAttack\u201d label and identica",
           "cited_case_ids": [
-            "UNSW_TR_02346",
-            "UNSW_TR_08297",
-            "UNSW_TR_08264"
+            "UNSW_TR_06764",
+            "UNSW_TR_12206",
+            "UNSW_TR_07979"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9971",
-            "0.9968",
+            "0.9945",
+            "0.9938",
+            "0.9936"
+          ],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "UNSW_VAL_00741",
+          "status": "available",
+          "explanation_preview": "The query event is labeled \u201cNormal\u201d and its feature vector (e.g., sttl\u202f=\u202f254, ct_state_ttl\u202f=\u202f1, tcprtt\u202f=\u202f0.16287, dttl\u202f=\u202f252, ct_srv_dst\u202f=\u202f2, ackdat\u202f=\u202f0.079405, dload\u202f=\u202f4758.371094",
+          "cited_case_ids": [
+            "UNSW_TR_19055",
+            "UNSW_TR_09908",
+            "UNSW_TR_19055",
+            "UNSW_TR_09908"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [
+            "0.9961",
             "0.9965"
           ],
           "ungrounded_scores": [],
@@ -201,103 +222,13 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_01350",
+          "case_id": "UNSW_VAL_02099",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature pattern most closely matches two historical cases that were also judged Normal: **UNSW_TR_23652** (similarity\u202f0.9932, attack_la",
+          "explanation_preview": "The query event is classified as **Normal** because it closely matches three historical normal cases.  \nAll three retrieved cases (UNSW_TR_02826, UNSW_TR_16541, UNSW_TR_19401) have",
           "cited_case_ids": [
-            "UNSW_TR_23652",
-            "UNSW_TR_27597",
-            "UNSW_TR_20139"
-          ],
-          "ungrounded_case_ids": [],
-          "cited_scores": [
-            "0.9932",
-            "0.9932"
-          ],
-          "ungrounded_scores": [],
-          "ungrounded_labels": [],
-          "is_grounded": true
-        },
-        {
-          "case_id": "UNSW_VAL_02654",
-          "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature vector is almost identical to three previously\u2011confirmed attacks: UNSW_TR_03784 (similarity\u202f0.9969), UNSW_TR_20621 (similarity\u202f",
-          "cited_case_ids": [
-            "UNSW_TR_03784",
-            "UNSW_TR_20621",
-            "UNSW_TR_08468"
-          ],
-          "ungrounded_case_ids": [],
-          "cited_scores": [
-            "0.9969",
-            "0.9968",
-            "0.9967"
-          ],
-          "ungrounded_scores": [],
-          "ungrounded_labels": [],
-          "is_grounded": true
-        },
-        {
-          "case_id": "UNSW_VAL_00319",
-          "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature pattern closely matches three previously confirmed attacks: UNSW_TR_27356 (similarity\u202f0.9975), UNSW_TR_25968 (similarity\u202f0.9968",
-          "cited_case_ids": [
-            "UNSW_TR_27356",
-            "UNSW_TR_25968",
-            "UNSW_TR_10126"
-          ],
-          "ungrounded_case_ids": [],
-          "cited_scores": [
-            "0.9975",
-            "0.9968",
-            "0.9966"
-          ],
-          "ungrounded_scores": [],
-          "ungrounded_labels": [],
-          "is_grounded": true
-        },
-        {
-          "case_id": "UNSW_VAL_02872",
-          "status": "available",
-          "explanation_preview": "The event was labeled **Normal** even though its feature vector is extremely close to three known attacks (similarity\u202f\u2248\u202f0.997 for UNSW_TR_13407 and UNSW_TR_01910, and 0.9965 for UN",
-          "cited_case_ids": [
-            "UNSW_TR_13407",
-            "UNSW_TR_01910",
-            "UNSW_TR_12248"
-          ],
-          "ungrounded_case_ids": [],
-          "cited_scores": [],
-          "ungrounded_scores": [],
-          "ungrounded_labels": [
-            "Normal"
-          ],
-          "is_grounded": false
-        },
-        {
-          "case_id": "UNSW_VAL_04846",
-          "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature vector is almost identical to three previously recorded cases, two of which were confirmed attacks (UNSW_TR_25581 with similari",
-          "cited_case_ids": [
-            "UNSW_TR_25581",
-            "UNSW_TR_27443",
-            "UNSW_TR_25424"
-          ],
-          "ungrounded_case_ids": [],
-          "cited_scores": [
-            "0.9966",
-            "0.9958"
-          ],
-          "ungrounded_scores": [],
-          "ungrounded_labels": [],
-          "is_grounded": true
-        },
-        {
-          "case_id": "UNSW_VAL_00936",
-          "status": "available",
-          "explanation_preview": "The event was classified as **Attack** because its feature vector matches very closely (similarity\u202f\u2248\u202f0.997) two historical cases that were both labeled Attack: **UNSW_TR_09147** (a",
-          "cited_case_ids": [
-            "UNSW_TR_09147",
-            "UNSW_TR_05196"
+            "UNSW_TR_02826",
+            "UNSW_TR_16541",
+            "UNSW_TR_19401"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -306,13 +237,43 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_04734",
+          "case_id": "UNSW_VAL_04386",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector (e.g.,\u202fsttl\u202f=\u202f31,\u202fct_state_ttl\u202f=\u202f0,\u202ftcprtt\u202f\u2248\u202f0.000574,\u202fdttl\u202f=\u202f29,\u202fct_srv_dst\u202f=\u202f1,\u202fackdat\u202f\u2248\u202f0.000111,\u202fdload\u202f\u2248\u202f34547.26,\u202fc",
+          "explanation_preview": "The event was labeled \u201cNormal\u201d because its feature vector closely matches three historical normal cases.  \nAll three retrieved cases (UNSW_TR_16363, UNSW_TR_02407, UNSW_TR_17427) h",
           "cited_case_ids": [
-            "UNSW_TR_00458",
-            "UNSW_TR_07334",
-            "UNSW_TR_12764"
+            "UNSW_TR_16363",
+            "UNSW_TR_02407",
+            "UNSW_TR_17427"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "UNSW_VAL_02250",
+          "status": "available",
+          "explanation_preview": "The query event is classified as **Attack** because it closely matches three historical attack cases.  \nAll three retrieved cases (UNSW_TR_22097, UNSW_TR_16467, UNSW_TR_00717) have",
+          "cited_case_ids": [
+            "UNSW_TR_22097",
+            "UNSW_TR_16467",
+            "UNSW_TR_00717"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "UNSW_VAL_04047",
+          "status": "available",
+          "explanation_preview": "The query event has a TTL of 62, a state\u2011TTL of 1, a TCP RTT of 0.068319, a destination TTL of 252, two distinct service destinations, an ACK data ratio of 0.015601, a download vol",
+          "cited_case_ids": [
+            "UNSW_TR_13021",
+            "UNSW_TR_21630",
+            "UNSW_TR_23104"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
@@ -323,32 +284,60 @@
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
+        },
+        {
+          "case_id": "UNSW_VAL_02941",
+          "status": "available",
+          "explanation_preview": "The new event matches three historical cases with very high similarity (0.9985, 0.9983, 0.9982). Case\u202fUNSW_TR_06228 is labeled \u201cNormal\u201d (attack_label\u202f0) and has identical sttl, ct_",
+          "cited_case_ids": [
+            "UNSW_TR_06228",
+            "UNSW_TR_15827",
+            "UNSW_TR_20878"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "UNSW_VAL_00464",
+          "status": "available",
+          "explanation_preview": "The event was labeled \u201cNormal\u201d because its feature vector closely matches three historical normal cases.  \nAll three retrieved cases (UNSW_TR_24542, UNSW_TR_21158, UNSW_TR_00452) h",
+          "cited_case_ids": [
+            "UNSW_TR_24542",
+            "UNSW_TR_21158",
+            "UNSW_TR_00452"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
         }
       ]
     },
     {
       "config": "R2_top5",
       "top_k": 5,
-      "num_retrieval_queries": 490,
-      "precision_at_k": 0.7942857142857144,
-      "mean_similarity": 0.9958569960448207,
+      "num_retrieval_queries": 500,
+      "precision_at_k": 0.7916,
+      "mean_similarity": 0.9956712058544159,
       "num_llm_queries": 10,
       "available_llm_queries": 10,
-      "grounding_passed_count": 9,
+      "grounding_passed_count": 10,
       "llm_available_rate": 1.0,
-      "grounding_pass_rate": 0.9,
+      "grounding_pass_rate": 1.0,
       "grounding_samples": [
         {
-          "case_id": "UNSW_VAL_00076",
+          "case_id": "UNSW_VAL_01294",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature pattern closely matches several previously\u2011verified normal cases. Its TTL values (sttl\u202f=\u202f31, dttl\u202f=\u202f29) and zero\u202fct_state_ttl a",
+          "explanation_preview": "The query event was labeled \u201cNormal\u201d even though it closely matches several historical cases. Two of the most similar cases (UNSW_TR_26841 and UNSW_TR_12771) have an attack label o",
           "cited_case_ids": [
-            "UNSW_TR_19503",
-            "UNSW_TR_19897",
-            "UNSW_TR_07410",
-            "UNSW_TR_14490",
-            "UNSW_TR_18915",
-            "UNSW_TR_19503"
+            "UNSW_TR_26841",
+            "UNSW_TR_12771",
+            "UNSW_TR_13138",
+            "UNSW_TR_09341"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -357,47 +346,74 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00394",
+          "case_id": "UNSW_VAL_04841",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector is almost identical to several historic records that were also judged Normal.\u202fFor example, case\u202fUNSW_TR_17444 (human_dec",
+          "explanation_preview": "The query event is labeled \u201cNormal\u201d and its feature vector (e.g., sttl\u202f=\u202f254, ct_state_ttl\u202f=\u202f1, tcprtt\u202f=\u202f0.154654, dttl\u202f=\u202f252, ct_srv_dst\u202f=\u202f4, ackdat\u202f=\u202f0.057601, dload\u202f=\u202f2943.31982",
           "cited_case_ids": [
-            "UNSW_TR_17444",
-            "UNSW_TR_24742",
-            "UNSW_TR_25424"
+            "UNSW_TR_06345",
+            "UNSW_TR_09163",
+            "UNSW_TR_00885"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9971"
+            "0.9957",
+            "0.9956",
+            "0.9955"
           ],
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02608",
+          "case_id": "UNSW_VAL_05766",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector is almost identical to several previously\u2011seen benign cases. It matches\u202fUNSW_TR_02346 (similarity\u202f0.9971),\u202fUNSW_TR_08297",
+          "explanation_preview": "The query event is classified as **Attack**.  \nIt is almost identical to case **UNSW_TR_06764** (similarity\u202f0.9945) which also has an attack label of\u202f1 and the same `sttl`\u202f254, `ct",
           "cited_case_ids": [
-            "UNSW_TR_02346",
-            "UNSW_TR_08297",
-            "UNSW_TR_08264"
+            "UNSW_TR_06764",
+            "UNSW_TR_12206",
+            "UNSW_TR_07979",
+            "UNSW_TR_12073",
+            "UNSW_TR_05390"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9971"
+            "0.9945"
           ],
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_01350",
+          "case_id": "UNSW_VAL_00741",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector is almost identical to several historical cases that were also judged Normal. For example, it matches closely (similarit",
+          "explanation_preview": "The query event is labeled \u201cNormal\u201d and its feature vector is very close to several historical cases.  \n- It matches **UNSW_TR_19055** (similarity\u202f0.9961) and **UNSW_TR_17705** (si",
           "cited_case_ids": [
-            "UNSW_TR_23652",
-            "UNSW_TR_27597",
-            "UNSW_TR_20139"
+            "UNSW_TR_19055",
+            "UNSW_TR_17705",
+            "UNSW_TR_09908",
+            "UNSW_TR_10160"
+          ],
+          "ungrounded_case_ids": [],
+          "cited_scores": [
+            "0.9961",
+            "0.9956",
+            "0.9965",
+            "0.9959"
+          ],
+          "ungrounded_scores": [],
+          "ungrounded_labels": [],
+          "is_grounded": true
+        },
+        {
+          "case_id": "UNSW_VAL_02099",
+          "status": "available",
+          "explanation_preview": "The query event is labeled \u201cNormal\u201d and its feature vector (e.g., sttl\u202f=\u202f31, dload\u202f=\u202f65214.23, rate\u202f=\u202f156.03) closely matches five historical cases that were also judged normal. Ea",
+          "cited_case_ids": [
+            "UNSW_TR_02826",
+            "UNSW_TR_16541",
+            "UNSW_TR_19401",
+            "UNSW_TR_27561",
+            "UNSW_TR_14948"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -406,34 +422,29 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02654",
+          "case_id": "UNSW_VAL_04386",
           "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature pattern (e.g.,\u202fsttl\u202f=\u202f254,\u202fct_state_ttl\u202f=\u202f1,\u202fdttl\u202f=\u202f252,\u202ftcprtt\u202f\u2248\u202f0.12,\u202fackdat\u202f\u2248\u202f0.05,\u202fdload\u202f\u2248\u202f4\u202f300,\u202fdinpkt\u202f\u2248\u202f73,\u202fsbytes\u202f\u2248\u202f638",
+          "explanation_preview": "The event was labeled \u201cNormal\u201d because its feature vector closely matches several historical normal cases.  \nFor example, case\u202fUNSW_TR_16363 (similarity\u202f0.9969) shares the same `st",
           "cited_case_ids": [
-            "UNSW_TR_03784",
-            "UNSW_TR_20621",
-            "UNSW_TR_08468"
+            "UNSW_TR_16363",
+            "UNSW_TR_02407",
+            "UNSW_TR_17427"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9969",
-            "0.9968",
-            "0.9967"
+            "0.9969"
           ],
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00319",
+          "case_id": "UNSW_VAL_02250",
           "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature vector is almost identical to several previously\u2011confirmed attacks: it shares the same source\u2011TTL (254), destination\u2011TTL (252),",
+          "explanation_preview": "The query event matches five historical attack cases with extremely high similarity (\u22480.995\u20130.996). All retrieved cases have `attack_label`\u202f=\u202f1 and human decision \u201cAttack\u201d, confirm",
           "cited_case_ids": [
-            "UNSW_TR_27356",
-            "UNSW_TR_25968",
-            "UNSW_TR_10126",
-            "UNSW_TR_17418",
-            "UNSW_TR_27860"
+            "UNSW_TR_22097",
+            "UNSW_TR_16467"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [],
@@ -442,75 +453,50 @@
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_02872",
+          "case_id": "UNSW_VAL_04047",
           "status": "available",
-          "explanation_preview": "The event was labeled **Normal** even though its feature vector is extremely close to several known attacks (e.g.,\u202fUNSW_TR_13407, UNSW_TR_01910, UNSW_TR_12248, UNSW_TR_04123, UNSW_",
+          "explanation_preview": "The query event matches several historical attacks with very high similarity scores (0.9966\u20130.9955). For example, **UNSW_TR_13021** (attack_label\u202f1, human_decision\u202f\u201cAttack\u201d) shares",
           "cited_case_ids": [
-            "UNSW_TR_13407",
-            "UNSW_TR_01910",
-            "UNSW_TR_12248",
-            "UNSW_TR_04123",
-            "UNSW_TR_15331"
+            "UNSW_TR_13021",
+            "UNSW_TR_21630",
+            "UNSW_TR_23104",
+            "UNSW_TR_11892"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [],
           "ungrounded_scores": [],
-          "ungrounded_labels": [
-            "Normal"
-          ],
-          "is_grounded": false
+          "ungrounded_labels": [],
+          "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_04846",
+          "case_id": "UNSW_VAL_02941",
           "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature vector is almost identical to several previously\u2011confirmed attacks: it matches the TTL, state\u2011TTL, and destination\u2011TTL values o",
+          "explanation_preview": "The new event matches five historical cases with very high similarity (0.9985\u20130.9979). Two of those cases (UNSW_TR_15827 and UNSW_TR_20878) are labeled \u201cAttack\u201d and share identical",
           "cited_case_ids": [
-            "UNSW_TR_25581",
-            "UNSW_TR_27443",
-            "UNSW_TR_16434",
-            "UNSW_TR_05606",
-            "UNSW_TR_25424"
+            "UNSW_TR_15827",
+            "UNSW_TR_20878",
+            "UNSW_TR_06228",
+            "UNSW_TR_23186",
+            "UNSW_TR_13234"
           ],
           "ungrounded_case_ids": [],
-          "cited_scores": [
-            "0.9966"
-          ],
+          "cited_scores": [],
           "ungrounded_scores": [],
           "ungrounded_labels": [],
           "is_grounded": true
         },
         {
-          "case_id": "UNSW_VAL_00936",
+          "case_id": "UNSW_VAL_00464",
           "status": "available",
-          "explanation_preview": "The event was labeled **Attack** because its feature vector matches several historic cases that were also judged attacks, and the similarity scores are extremely high (\u2265\u202f0.9971).\u202fF",
+          "explanation_preview": "The query event is labeled \u201cNormal\u201d and its feature vector (e.g., sttl\u202f=\u202f31, dload\u202f=\u202f551726.0625, rate\u202f=\u202f85.613794) closely matches five historical normal cases. All retrieved case",
           "cited_case_ids": [
-            "UNSW_TR_09147",
-            "UNSW_TR_05196",
-            "UNSW_TR_21301"
+            "UNSW_TR_24542",
+            "UNSW_TR_21158"
           ],
           "ungrounded_case_ids": [],
           "cited_scores": [
-            "0.9977",
-            "0.9972"
-          ],
-          "ungrounded_scores": [],
-          "ungrounded_labels": [],
-          "is_grounded": true
-        },
-        {
-          "case_id": "UNSW_VAL_04734",
-          "status": "available",
-          "explanation_preview": "The event was labeled **Normal** because its feature vector (e.g.,\u202fsttl\u202f=\u202f31,\u202fct_state_ttl\u202f=\u202f0,\u202ftcprtt\u202f\u2248\u202f0.000574,\u202fdttl\u202f=\u202f29,\u202fct_srv_dst\u202f=\u202f1,\u202fackdat\u202f\u2248\u202f0.000111,\u202fdload\u202f\u2248\u202f34547.26,\u202fc",
-          "cited_case_ids": [
-            "UNSW_TR_00458",
-            "UNSW_TR_07334",
-            "UNSW_TR_12764",
-            "UNSW_TR_21937",
-            "UNSW_TR_19845"
-          ],
-          "ungrounded_case_ids": [],
-          "cited_scores": [
-            "0.9966"
+            "0.9962",
+            "0.996"
           ],
           "ungrounded_scores": [],
           "ungrounded_labels": [],

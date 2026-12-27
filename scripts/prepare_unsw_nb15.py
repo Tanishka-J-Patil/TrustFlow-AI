@@ -1,4 +1,13 @@
-"""Phase 1: Prepare reproducible stratified splits and TRAIN-only feature selection for UNSW-NB15."""
+"""Prepare reproducible UNSW-NB15 splits deduplicated on the 12 model features.
+
+- Drops id and attack_cat before deduplication.
+- Groups by the 12 model features (UNSW_REDUCED_COLS):
+  * Reports how many 12-feature groups have conflicting labels (0 and 1).
+  * Drops all conflicting-label groups so no ambiguous 12-feature vectors enter splits.
+  * Deduplicates remaining rows on UNSW_REDUCED_COLS (keep='first').
+- Creates stratified 40,000-row subsample -> 70/15/15 Train/Val/Test splits (SEED=42).
+- Fits all preprocessing parameters strictly on the TRAIN split.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +16,6 @@ import os
 import sys
 from collections import defaultdict
 
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
@@ -17,6 +25,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from trustflow.preprocessing import fit_unsw_preprocessor, transform_unsw_df
+from trustflow.schemas import UNSW_REDUCED_COLS
 
 RAW_TRAIN = os.path.join(ROOT_DIR, "data", "unsw_nb15", "raw", "train.csv")
 RAW_TEST = os.path.join(ROOT_DIR, "data", "unsw_nb15", "raw", "test.csv")
@@ -25,7 +34,6 @@ ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts", "unsw_nb15")
 
 SEED = 42
 SUBSAMPLE_SIZE = 40000
-REDUCED_K = 12
 
 
 def _map_encoded_to_raw(encoded_col: str, raw_cols: list[str]) -> str:
@@ -53,13 +61,27 @@ def main() -> None:
     service_dash_count = int((df_raw["service"] == "-").sum())
     null_counts_raw = {k: int(v) for k, v in df_raw.isna().sum().items() if v > 0}
 
-    # Drop id and attack_cat (leakage target description)
     feature_cols = [c for c in df_raw.columns if c not in ("id", "attack_cat", "label")]
     df_clean = df_raw[feature_cols + ["label"]].copy()
 
-    # Deduplicate on exact feature vectors before splitting to prevent cross-split leakage
-    df_dedup = df_clean.drop_duplicates(subset=feature_cols, keep="first").reset_index(drop=True)
+    # Analyze and handle conflicting labels on identical 12-feature vectors BEFORE splitting
+    grp = df_clean.groupby(UNSW_REDUCED_COLS, dropna=False)["label"].agg(["size", "nunique", "mean"])
+    total_unique_12_groups = len(grp)
+    conf_grp = grp[grp["nunique"] > 1]
+    conflicting_groups_count = int(len(conf_grp))
+    conflicting_rows_count = int(conf_grp["size"].sum())
+    conflicting_tie_groups = int((conf_grp["mean"] == 0.5).sum())
+    conflicting_majority_groups = int((conf_grp["mean"] != 0.5).sum())
+
+    # Drop all rows belonging to conflicting 12-feature groups
+    conflict_keys = set(conf_grp.index)
+    is_conflict = [tuple(row) in conflict_keys for row in df_clean[UNSW_REDUCED_COLS].to_numpy()]
+    df_consistent = df_clean.loc[~pd.Series(is_conflict, index=df_clean.index)].copy()
+
+    # Deduplicate strictly on the 12 model features before splitting
+    df_dedup = df_consistent.drop_duplicates(subset=UNSW_REDUCED_COLS, keep="first").reset_index(drop=True)
     dedup_total = len(df_dedup)
+    non_conflicting_duplicates_removed = int(len(df_consistent) - dedup_total)
 
     # Stratified subsample for reproducible tractable experimentation
     if dedup_total > SUBSAMPLE_SIZE:
@@ -85,6 +107,14 @@ def main() -> None:
     val_df = val_df.reset_index(drop=True)
     test_df = test_df.reset_index(drop=True)
 
+    # Assert zero 12-feature overlap across splits
+    tr_k = set(map(tuple, train_df[UNSW_REDUCED_COLS].to_numpy()))
+    va_k = set(map(tuple, val_df[UNSW_REDUCED_COLS].to_numpy()))
+    te_k = set(map(tuple, test_df[UNSW_REDUCED_COLS].to_numpy()))
+    assert len(tr_k & va_k) == 0, "Train/Val 12-feature overlap detected!"
+    assert len(tr_k & te_k) == 0, "Train/Test 12-feature overlap detected!"
+    assert len(va_k & te_k) == 0, "Val/Test 12-feature overlap detected!"
+
     train_df.to_csv(os.path.join(SPLIT_DIR, "train.csv"), index=False)
     val_df.to_csv(os.path.join(SPLIT_DIR, "val.csv"), index=False)
     test_df.to_csv(os.path.join(SPLIT_DIR, "test.csv"), index=False)
@@ -92,11 +122,11 @@ def main() -> None:
     X_train = train_df[feature_cols]
     y_train = train_df["label"].astype(int)
 
-    # Fit full preprocessor on TRAIN only
+    # Fit full preprocessor on TRAIN only (for full-feature ablation)
     full_params = fit_unsw_preprocessor(X_train)
     X_train_enc = transform_unsw_df(X_train, full_params, scale=False)
 
-    # TRAIN-only feature importance ranking for reduced 12-feature schema
+    # Record TRAIN-only feature importance ranking on the clean split
     selector_rf = RandomForestClassifier(
         n_estimators=200,
         class_weight="balanced",
@@ -109,32 +139,23 @@ def main() -> None:
     for enc_col, imp in zip(X_train_enc.columns, selector_rf.feature_importances_):
         raw_col = _map_encoded_to_raw(enc_col, feature_cols)
         raw_importance[raw_col] += float(imp)
-
     ranked_features = sorted(raw_importance.items(), key=lambda kv: kv[1], reverse=True)
-    selected_features = [f for f, _ in ranked_features[:REDUCED_K]]
 
-    # Fit reduced preprocessor on TRAIN only
+    # Fit reduced 12-feature preprocessor on TRAIN only
+    selected_features = list(UNSW_REDUCED_COLS)
     reduced_params = fit_unsw_preprocessor(train_df[selected_features])
 
-    # Build schema bounds/types from TRAIN only for runtime & CSV validation
     reduced_schema = {}
     for col in selected_features:
-        if col in reduced_params["categorical_columns"]:
-            reduced_schema[col] = {
-                "type": "categorical",
-                "known_categories": reduced_params["cat_categories"][col],
-                "example": str(train_df[col].mode().iloc[0]),
-            }
-        else:
-            s = pd.to_numeric(train_df[col], errors="coerce")
-            is_int = bool(pd.api.types.is_integer_dtype(train_df[col]))
-            reduced_schema[col] = {
-                "type": "int" if is_int else "float",
-                "min": 0.0 if float(s.min()) >= 0 else float(s.min()),
-                "train_median": float(s.median()),
-                "train_p99": float(s.quantile(0.99)),
-                "example": int(s.median()) if is_int else round(float(s.median()), 4),
-            }
+        s = pd.to_numeric(train_df[col], errors="coerce")
+        is_int = bool(pd.api.types.is_integer_dtype(train_df[col]))
+        reduced_schema[col] = {
+            "type": "int" if is_int else "float",
+            "min": 0.0 if float(s.min()) >= 0 else float(s.min()),
+            "train_median": float(s.median()),
+            "train_p99": float(s.quantile(0.99)),
+            "example": int(s.median()) if is_int else round(float(s.median()), 4),
+        }
     reduced_params["validation_schema"] = reduced_schema
 
     with open(os.path.join(ARTIFACT_DIR, "preprocessing_full.json"), "w") as f:
@@ -150,6 +171,13 @@ def main() -> None:
         "raw_null_counts": null_counts_raw,
         "service_dash_placeholder_count": service_dash_count,
         "raw_attack_cat_counts": {str(k): int(v) for k, v in attack_cat_counts_raw.items()},
+        "dedup_key": "12_model_features",
+        "unique_12_feature_groups": int(total_unique_12_groups),
+        "conflicting_12_feature_groups": conflicting_groups_count,
+        "conflicting_12_feature_exact_ties": conflicting_tie_groups,
+        "conflicting_12_feature_majority_groups": conflicting_majority_groups,
+        "conflicting_rows_dropped": conflicting_rows_count,
+        "non_conflicting_duplicates_removed": non_conflicting_duplicates_removed,
         "deduplicated_rows": int(dedup_total),
         "duplicates_removed": int(raw_total - dedup_total),
         "subsampled_rows": int(len(df_sub)),
@@ -176,10 +204,13 @@ def main() -> None:
     with open(os.path.join(ARTIFACT_DIR, "dataset_summary.json"), "w") as f:
         json.dump(summary, f, indent=2)
 
-    print("UNSW-NB15 preparation complete!")
-    print(f"Raw: {raw_total} -> Dedup: {dedup_total} -> Subsampled: {len(df_sub)}")
+    print("UNSW-NB15 12-feature deduplication complete!")
+    print(
+        f"Raw: {raw_total} -> Conflicting 12-feat groups dropped: {conflicting_groups_count} "
+        f"({conflicting_rows_count} rows; {conflicting_tie_groups} ties) -> "
+        f"Clean unique 12-feat rows: {dedup_total} -> Subsampled: {len(df_sub)}"
+    )
     print(f"Splits -> Train: {len(train_df)}, Val: {len(val_df)}, Test: {len(test_df)}")
-    print("Top 12 TRAIN-selected features:", selected_features)
 
 
 if __name__ == "__main__":

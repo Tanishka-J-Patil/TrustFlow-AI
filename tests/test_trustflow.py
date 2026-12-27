@@ -95,6 +95,23 @@ class UnitCoreTests(unittest.TestCase):
         self.assertEqual(len(cal_probs), 3)
         self.assertTrue(np.all((cal_probs >= 0.0) & (cal_probs <= 1.0)))
 
+    def test_unsw_splits_have_zero_12_feature_overlap(self):
+        split_dir = os.path.join(ROOT_DIR, "data", "unsw_nb15", "splits")
+        tr = pd.read_csv(os.path.join(split_dir, "train.csv"))
+        va = pd.read_csv(os.path.join(split_dir, "val.csv"))
+        te = pd.read_csv(os.path.join(split_dir, "test.csv"))
+
+        tr_keys = set(map(tuple, tr[UNSW_REDUCED_COLS].to_numpy()))
+        va_keys = set(map(tuple, va[UNSW_REDUCED_COLS].to_numpy()))
+        te_keys = set(map(tuple, te[UNSW_REDUCED_COLS].to_numpy()))
+
+        self.assertEqual(len(tr_keys), len(tr), "Train split has duplicate 12-feature rows")
+        self.assertEqual(len(va_keys), len(va), "Val split has duplicate 12-feature rows")
+        self.assertEqual(len(te_keys), len(te), "Test split has duplicate 12-feature rows")
+        self.assertEqual(len(tr_keys & va_keys), 0, "Train and Val share 12-feature rows")
+        self.assertEqual(len(tr_keys & te_keys), 0, "Train and Test share 12-feature rows")
+        self.assertEqual(len(va_keys & te_keys), 0, "Val and Test share 12-feature rows")
+
     def test_rag_matrix_retrieval_with_features_and_grounding_check(self):
         rag = main.rag_engine
         sample_records = [

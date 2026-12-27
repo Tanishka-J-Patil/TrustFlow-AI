@@ -33,35 +33,34 @@ flowchart LR
 
 TrustFlow AI uses **UNSW-NB15** exclusively (`data/unsw_nb15/splits/`):
 - **Raw Combined**: `257,673` rows (`82,332` + `175,341`), 45 columns (`id` and `attack_cat` dropped to avoid index/target leakage).
-- **Deduplication & Subsampling**: Removed `103,989` exact duplicate feature rows (`153,684` unique), then took a stratified `40,000`-row subsample (`random_state=42`, `55.73%` Normal / `44.27%` Attack) split 70/15/15:
-  - Train: `28,000` (`15,604` Normal / `12,396` Attack)
-  - Validation: `6,000` (`3,343` Normal / `2,657` Attack)
-  - Test: `6,000` (`3,344` Normal / `2,656` Attack)
-- **TRAIN-Only Feature Selection**: Top 12 features selected strictly by Random Forest importance on `train.csv`:
-  `sttl`, `ct_state_ttl`, `tcprtt`, `dttl`, `ct_srv_dst`, `ackdat`, `dload`, `ct_dst_src_ltm`, `synack`, `dinpkt`, `sbytes`, `rate`.
-- **12-Feature Cross-Split Duplicate Note**: Because deduplication ran on all 42 raw features before splitting, `409` validation rows and `413` test rows share an identical 12-feature vector with a training row. Both full-split and duplicate-excluded metrics are reported in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+- **12-Feature Conflict Removal & Deduplication**: Grouping by the 12 model features (`UNSW_REDUCED_COLS`) identified **`634` conflicting-label groups** (`5,931` rows total: `189` exact 50/50 ties and `445` majority-skewed conflicting groups). All conflicting groups were dropped before deduplicating the remaining rows (`112,196` non-conflicting duplicates removed), yielding **`139,546` clean unique 12-feature rows**.
+- **Stratified Subsample & Splits (`random_state=42`)**: Subsampled `40,000` clean rows and split 70/15/15 with **zero 12-feature overlap across splits**:
+  - Train: `28,000` (`16,112` Normal / `11,888` Attack)
+  - Validation: `6,000` (`3,452` Normal / `2,548` Attack)
+  - Test: `6,000` (`3,453` Normal / `2,547` Attack)
+- **12 Model Features**: `sttl`, `ct_state_ttl`, `tcprtt`, `dttl`, `ct_srv_dst`, `ackdat`, `dload`, `ct_dst_src_ltm`, `synack`, `dinpkt`, `sbytes`, `rate`.
 
-See [data/unsw_nb15/README.md](data/unsw_nb15/README.md) for complete dataset details.
+See [data/unsw_nb15/README.md](file:///C:/Users/HP/OneDrive/Desktop/Tanishka/TrustFlow%20AI/data/unsw_nb15/README.md) for complete dataset details.
 
 ---
 
 ## Summary of Measured Results
 
-Full experiment tables, confusion matrices, ablations, and commands are in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+Full experiment tables, confusion matrices, ablations, and commands are in [docs/EXPERIMENTS.md](file:///C:/Users/HP/OneDrive/Desktop/Tanishka/TrustFlow%20AI/docs/EXPERIMENTS.md).
 
 - **Model Selection** (`artifacts/unsw_nb15/experiments.json`):
-  - **XGBoost (Unbalanced)** achieved highest validation F1 (`0.8909`) and **Test Accuracy `0.8992`, F1 `0.8853`, ROC-AUC `0.9735`, PR-AUC `0.9680`** on the 12-feature schema (without 12-feature train duplicates: `Test F1 = 0.8811`, `ROC-AUC = 0.9730`).
+  - **XGBoost (Unbalanced)** achieved highest validation F1 (`0.8902`) and **Test Accuracy `0.9118`, Precision `0.8926`, Recall `0.9007`, F1 `0.8966`, ROC-AUC `0.9765`, PR-AUC `0.9689`** on the clean zero-overlap 12-feature splits.
 - **Calibration** (`artifacts/unsw_nb15/calibration_results.json`):
-  - **Isotonic regression** (fit on validation only) achieved lowest validation Brier (`0.0659`, ECE `0.0001`) and Test ECE **`0.0125`** (Test Brier `0.0657`).
+  - **Isotonic regression** (fit on validation only) achieved lowest validation Brier (`0.0613`, ECE `0.0000`) and Test ECE **`0.0095`** (Test Brier `0.0611`).
 - **Confidence Routing Trade-Off** (`artifacts/unsw_nb15/routing_eval.json`):
-  - Validation rule (`max automation` with `automated_error_rate <= 2.0%`; otherwise `100% HUMAN_REVIEW`) selected **`low = 0.20`**, **`high = 0.75`**:
-    - **Validation (`6,000`)**: `75.28%` automated, `1.99%` automated error (`19` false clears, `71` false escalates).
-    - **Test (`6,000`, evaluated once)**: **`75.90%` automated**, **`1.69%` automated error** (`17` false clears = `0.68%` of cleared, `60` false escalates = `2.95%` of escalated). Excluding the `413` train-12-feature duplicates: `76.02%` automated, `1.81%` automated error.
+  - Validation rule (`max automation` with `automated_error_rate <= 2.0%`; otherwise `100% HUMAN_REVIEW`) selected **`low = 0.20`**, **`high = 0.70`**:
+    - **Validation (`6,000`)**: `78.32%` automated (`21.68%` human review), `1.94%` automated error (`21` false clears = `0.78%` of cleared, `70` false escalates = `3.48%` of escalated).
+    - **Test (`6,000`, evaluated once)**: **`78.18%` automated** (`21.82%` human review), **`2.07%` automated error** (`32` false clears = `1.20%` of cleared, `65` false escalates = `3.21%` of escalated) — `0.07` percentage points above the `2.0%` validation cap on the unseen test split.
 - **RAG Retrieval & Grounding** (`artifacts/rag_eval.json`):
-  - Evaluated on `2,000` UNSW train index vectors vs. `490` held-out UNSW validation queries (`10` overlapping 12-feature queries excluded; random-retrieval baseline `P@k = 0.5070`):
+  - Evaluated on `2,000` UNSW train index vectors vs. `500` held-out UNSW validation queries (`0` overlapping 12-feature queries; random-retrieval baseline `P@k = 0.5115`):
     - `R0_no_retrieval`: `10/10` LLM available, `10/10` (`100%`) grounded.
-    - `R1_top3`: `P@3 = 0.7952`, `mean_similarity = 0.9961`, `10/10` LLM available, `9/10` (`90%`) grounded.
-    - `R2_top5`: `P@5 = 0.7943`, `mean_similarity = 0.9959`, `10/10` LLM available, `9/10` (`90%`) grounded.
+    - `R1_top3`: `P@3 = 0.8000`, `mean_similarity = 0.9959`, `10/10` LLM available, `10/10` (`100%`) grounded.
+    - `R2_top5`: `P@5 = 0.7916`, `mean_similarity = 0.9957`, `10/10` LLM available, `10/10` (`100%`) grounded.
 
 ---
 

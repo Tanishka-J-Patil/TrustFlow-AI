@@ -9,32 +9,21 @@
   - `label = 0`: `Normal` (93,000 raw rows)
   - `label = 1`: `Attack` (164,673 raw rows across 9 families: `Generic` 58,871, `Exploits` 44,525, `Fuzzers` 24,246, `DoS` 16,353, `Reconnaissance` 13,987, `Analysis` 2,677, `Backdoor` 2,329, `Shellcode` 1,511, `Worms` 174).
 
-## Missing Values & Deduplication
+## Missing Values, Conflicting Labels & 12-Feature Deduplication
 - **Explicit `NaN` nulls**: `0` in both raw CSVs.
 - **Placeholder strings**: `service == '-'` appears in **141,321** out of 257,673 raw rows (54.8%) for unidentified services (normalized to `'UNKNOWN'` during preprocessing).
-- **Cross-Split Duplicate Leakage Removal**: Ignoring `id`, `attack_cat`, and `label`, the combined dataset contains **103,989 duplicate feature vectors**. Dropping duplicates (`keep='first'`) leaves **153,684 unique rows**.
+- **Conflicting Labels on 12 Model Features**: Grouping all `257,673` raw rows by the 12 model features (`UNSW_REDUCED_COLS`) yields `140,180` unique groups, of which **`634` groups (`5,931` rows: `189` exact 50/50 ties, `445` majority-skewed)** have both `label=0` and `label=1`. All `634` conflicting groups are dropped before splitting.
+- **Deduplication on 12 Model Features**: Dropping remaining duplicates on `UNSW_REDUCED_COLS` removes `112,196` non-conflicting duplicate rows, leaving **`139,546` clean unique 12-feature rows**.
 
 ## Reproducible Splits & Subsampling
-- `scripts/prepare_unsw_nb15.py` takes a **stratified subsample of 40,000 deduplicated rows** (`random_state=42`) and performs a **stratified 70 / 15 / 15 split**:
-  - `data/unsw_nb15/splits/train.csv`: **28,000 rows** (`15,604` Normal / `12,396` Attack, 44.27% positive)
-  - `data/unsw_nb15/splits/val.csv`: **6,000 rows** (`3,343` Normal / `2,657` Attack, 44.28% positive)
-  - `data/unsw_nb15/splits/test.csv`: **6,000 rows** (`3,344` Normal / `2,656` Attack, 44.27% positive)
+- `scripts/prepare_unsw_nb15.py` takes a **stratified subsample of 40,000 clean rows** (`random_state=42`) and performs a **stratified 70 / 15 / 15 split** with zero 12-feature overlap across splits:
+  - `data/unsw_nb15/splits/train.csv`: **28,000 rows** (`16,112` Normal / `11,888` Attack, 42.46% positive)
+  - `data/unsw_nb15/splits/val.csv`: **6,000 rows** (`3,452` Normal / `2,548` Attack, 42.47% positive)
+  - `data/unsw_nb15/splits/test.csv`: **6,000 rows** (`3,453` Normal / `2,547` Attack, 42.45% positive)
 
-## TRAIN-Only Feature Selection (Reduced 12-Feature Schema)
-All preprocessing statistics (medians, `[0.5%, 99.5%]` clip bounds, top-K categories, StandardScaler mean/std) and feature importance rankings are fit **exclusively on the 28,000-row TRAIN split**:
-1. `sttl` (0.0902)
-2. `ct_state_ttl` (0.0730)
-3. `tcprtt` (0.0518)
-4. `dttl` (0.0505)
-5. `ct_srv_dst` (0.0455)
-6. `ackdat` (0.0452)
-7. `dload` (0.0441)
-8. `ct_dst_src_ltm` (0.0440)
-9. `synack` (0.0422)
-10. `dinpkt` (0.0353)
-11. `sbytes` (0.0337)
-12. `rate` (0.0318)
+## 12 Model Features (UNSW_REDUCED_COLS)
+`sttl`, `ct_state_ttl`, `tcprtt`, `dttl`, `ct_srv_dst`, `ackdat`, `dload`, `ct_dst_src_ltm`, `synack`, `dinpkt`, `sbytes`, `rate`.
 
 ## Limitations
 - **Lab-captured benchmark**: UNSW-NB15 was generated in a 2015 cyber-range testbed (IXIA PerfectStorm) and does not reflect modern encrypted enterprise traffic.
-- **12-Feature Overlap**: Deduplicating on all 42 features leaves `409` validation rows and `413` test rows whose 12-feature projection matches a training row; `artifacts/unsw_nb15/routing_eval.json` and `docs/EXPERIMENTS.md` report metrics both with and without those rows.
+- **Conflict Exclusion**: Dropping the `634` conflicting 12-feature groups (`5,931` rows) removes genuinely ambiguous flows whose 12-feature projection does not uniquely determine attack vs. normal.
