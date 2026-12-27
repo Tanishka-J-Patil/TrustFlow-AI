@@ -1,4 +1,4 @@
-"""Shared preprocessing utilities for TrustFlow AI (Demo & UNSW-NB15 schemas).
+"""Shared preprocessing utilities for TrustFlow AI (UNSW-NB15 schema).
 
 All training, evaluation, single-event prediction, and CSV batch ingestion
 call these functions so there is zero duplicated preprocessing logic.
@@ -6,72 +6,11 @@ call these functions so there is zero duplicated preprocessing logic.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
-DEMO_NUMERIC_COLS: List[str] = [
-    "network_bytes",
-    "connection_duration_sec",
-    "failed_login_count",
-    "payload_size_kb",
-    "reputation_score",
-    "connection_frequency",
-]
-
-DEMO_PROTOCOLS: List[str] = ["TCP", "UDP", "ICMP"]
-
-DEMO_FEATURE_COLS: List[str] = [
-    "network_bytes",
-    "connection_duration_sec",
-    "failed_login_count",
-    "unique_ports_contacted",
-    "outbound_connections",
-    "unusual_login_hour",
-    "payload_size_kb",
-    "reputation_score",
-    "previous_incidents",
-    "connection_frequency",
-    "protocol_type",
-    "is_foreign_location",
-]
-
 UNSW_CATEGORICAL_COLS: List[str] = ["proto", "service", "state"]
-
-
-def preprocess_demo_df(
-    df_in: pd.DataFrame,
-    imputation_values: Dict[str, float],
-    outlier_bounds: Dict[str, List[float]],
-    for_rf: bool = False,
-    expected_columns: Optional[List[str]] = None,
-) -> pd.DataFrame:
-    """Transform raw Demo-schema rows into model-ready feature matrix."""
-    df = df_in.copy()
-
-    # One-hot encode protocol_type deterministically
-    proto_series = df["protocol_type"].astype(str).str.upper()
-    for proto in DEMO_PROTOCOLS:
-        df[f"protocol_type_{proto}"] = (proto_series == proto).astype(int)
-    df.drop(columns=["protocol_type"], inplace=True)
-
-    for col in DEMO_NUMERIC_COLS:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-        df[f"{col}_was_missing"] = df[col].isna().astype(int)
-
-    if for_rf:
-        for col in DEMO_NUMERIC_COLS:
-            df[col] = df[col].fillna(imputation_values[col])
-
-    for col in DEMO_NUMERIC_COLS:
-        lower, upper = outlier_bounds[col]
-        df[f"{col}_is_outlier"] = ((df[col] < lower) | (df[col] > upper)).astype(int)
-        df[col] = np.clip(df[col], lower, upper)
-
-    if expected_columns is not None:
-        df = df.reindex(columns=expected_columns, fill_value=0)
-
-    return df
 
 
 def fit_unsw_preprocessor(
@@ -106,7 +45,6 @@ def fit_unsw_preprocessor(
             low, high = high, low
         clip_bounds[col] = [low, high]
 
-    # Build transformed training matrix to record exact encoded column names and scaler stats
     base_params: Dict[str, Any] = {
         "raw_columns": list(X_train.columns),
         "categorical_columns": cat_cols,

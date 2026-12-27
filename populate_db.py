@@ -1,4 +1,4 @@
-"""Seed MongoDB historical_cases per dataset from TRAIN splits only (no val/test leakage)."""
+"""Seed MongoDB historical_cases from UNSW-NB15 TRAIN split only (no val/test leakage)."""
 
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ from trustflow.seeding import build_seed_cache, seed_historical_cases
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed train-only RAG historical cases per dataset.")
-    parser.add_argument("--build-cache", action="store_true", help="Precompute train-only .npz caches without requiring MongoDB.")
+    parser = argparse.ArgumentParser(description="Seed UNSW-NB15 train-only RAG historical cases.")
+    parser.add_argument("--build-cache", action="store_true", help="Precompute train-only .npz cache without requiring MongoDB.")
     parser.add_argument("--reseed", action="store_true", help="Clear and re-seed historical_cases in MongoDB.")
     args = parser.parse_args()
 
@@ -28,7 +28,7 @@ def main() -> None:
     build_seed_cache(model=model, force=args.reseed)
 
     if args.build_cache:
-        print("RAG train-only seed caches built successfully.")
+        print("UNSW-NB15 RAG train-only seed cache built successfully.")
         return
 
     mongo_uri = os.getenv("MONGO_URI")
@@ -40,7 +40,7 @@ def main() -> None:
     try:
         db = client.trustflow
         counts = seed_historical_cases(db, model=model, force_reseed=args.reseed)
-        print("Seeded historical_cases counts (train-only):", counts)
+        print("Seeded historical_cases counts (UNSW train-only):", counts)
     finally:
         client.close()
 

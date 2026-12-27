@@ -1,37 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, FileSpreadsheet, Download, Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Upload, FileSpreadsheet, Download, Send, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 import api from './api';
-
-const DEMO_DEFAULT = {
-  network_bytes: 5000,
-  connection_duration_sec: 120,
-  failed_login_count: 0,
-  unique_ports_contacted: 1,
-  outbound_connections: 2,
-  unusual_login_hour: 0,
-  payload_size_kb: 15.5,
-  reputation_score: 80,
-  previous_incidents: 0,
-  connection_frequency: 0.5,
-  protocol_type: 'TCP',
-  is_foreign_location: 0,
-};
-
-const UNSW_DEFAULT = {
-  sttl: 31,
-  ct_state_ttl: 0,
-  tcprtt: 0.0007,
-  dttl: 29,
-  ct_srv_dst: 4,
-  ackdat: 0.0002,
-  dload: 50000,
-  ct_dst_src_ltm: 2,
-  synack: 0.0005,
-  dinpkt: 0.5,
-  sbytes: 1500,
-  rate: 1000,
-};
 
 const UNSW_LABELS = {
   sttl: 'Source TTL (0-255)',
@@ -57,62 +27,79 @@ const RoutingBadge = ({ decision }) => {
 
 const SubmitCase = () => {
   const navigate = useNavigate();
-  const [dataset, setDataset] = useState('unsw_nb15');
   const [mode, setMode] = useState('single'); // 'single' | 'csv'
-  const [unswAvailable, setUnswAvailable] = useState(true);
-
-  const [demoForm, setDemoForm] = useState(DEMO_DEFAULT);
-  const [unswForm, setUnswForm] = useState(UNSW_DEFAULT);
+  const [schemaInfo, setSchemaInfo] = useState(null);
+  const [schemaLoading, setSchemaLoading] = useState(true);
+  const [formValues, setFormValues] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // CSV state
+  // CSV state (persisted by default)
   const [csvFile, setCsvFile] = useState(null);
   const [persistCsv, setPersistCsv] = useState(false);
   const [csvResult, setCsvResult] = useState(null);
 
   useEffect(() => {
+    setSchemaLoading(true);
     api
       .get('/schemas')
       .then((res) => {
-        const avail = Boolean(res.data?.unsw_nb15?.available);
-        setUnswAvailable(avail);
-        if (!avail) setDataset('demo');
+        const info = res.data;
+        setSchemaInfo(info);
+        const blank = {};
+        (info.columns || []).forEach((c) => {
+          blank[c] = '';
+        });
+        setFormValues(blank);
+        setSchemaLoading(false);
       })
-      .catch(() => {
-        // Ignore schema preflight error; user can still submit
+      .catch((err) => {
+        setError(err.response?.data?.detail || 'Failed to load UNSW-NB15 feature schema.');
+        setSchemaLoading(false);
       });
   }, []);
 
-  const handleDemoChange = (e) => {
+  const handleFieldChange = (e) => {
     const { name, value } = e.target;
-    const intFields = ['unusual_login_hour', 'is_foreign_location', 'unique_ports_contacted', 'outbound_connections', 'previous_incidents'];
-    setDemoForm((prev) => ({
+    setFormValues((prev) => ({
       ...prev,
-      [name]: intFields.includes(name)
-        ? parseInt(value, 10) || 0
-        : name === 'protocol_type'
-          ? value
-          : parseFloat(value) || 0,
+      [name]: value,
     }));
   };
 
-  const handleUnswChange = (e) => {
-    const { name, value } = e.target;
-    setUnswForm((prev) => ({
-      ...prev,
-      [name]: value === '' ? 0 : parseFloat(value),
-    }));
+  const fillTrainMedians = () => {
+    if (!schemaInfo?.example) return;
+    const filled = {};
+    (schemaInfo.columns || []).forEach((col) => {
+      filled[col] = String(schemaInfo.example[col] ?? '');
+    });
+    setFormValues(filled);
+    setError(null);
   };
 
   const handleSingleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    if (!schemaInfo?.columns?.length) return;
     setError(null);
+
+    const payload = {};
+    for (const col of schemaInfo.columns) {
+      const raw = formValues[col];
+      if (raw === '' || raw === null || raw === undefined) {
+        setError(`Please enter a numeric value for "${UNSW_LABELS[col] || col}".`);
+        return;
+      }
+      const num = Number(raw);
+      if (Number.isNaN(num)) {
+        setError(`"${UNSW_LABELS[col] || col}" must be a valid number.`);
+        return;
+      }
+      payload[col] = num;
+    }
+
+    setLoading(true);
     try {
-      const endpoint = dataset === 'unsw_nb15' ? '/predict-unsw' : '/predict';
-      const payload = dataset === 'unsw_nb15' ? unswForm : demoForm;
-      const res = await api.post(endpoint, payload);
+      const res = await api.post('/predict', payload);
       navigate(`/case/${res.data.case_id}`, { state: { result: res.data } });
     } catch (err) {
       const detail = err.response?.data?.detail;
@@ -138,7 +125,7 @@ const SubmitCase = () => {
 
     try {
       const res = await api.post(
-        `/predict-csv?dataset=${dataset}&persist=${persistCsv}`,
+        `/predict-csv?persist=${persistCsv}`,
         formData,
         { headers: { 'Content-Type': 'multipart/form-data' } }
       );
@@ -151,18 +138,29 @@ const SubmitCase = () => {
   };
 
   const downloadSampleCsv = () => {
-    const sample = dataset === 'unsw_nb15' ? UNSW_DEFAULT : DEMO_DEFAULT;
-    const headers = Object.keys(sample);
-    const values = headers.map((h) => sample[h]);
+    if (!schemaInfo?.columns || !schemaInfo?.example) return;
+    const headers = schemaInfo.columns;
+    const values = headers.map((h) => schemaInfo.example[h] ?? '');
     const csvContent = `${headers.join(',')}\n${values.join(',')}\n`;
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `trustflow_${dataset}_sample.csv`;
+    a.download = 'trustflow_unsw_nb15_template.csv';
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  if (schemaLoading) {
+    return (
+      <div className="p-8 text-center text-brand-primary font-medium">
+        Loading UNSW-NB15 schema...
+      </div>
+    );
+  }
+
+  const columns = schemaInfo?.columns || [];
+  const fieldsMeta = schemaInfo?.fields || {};
 
   return (
     <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-6">
@@ -170,11 +168,10 @@ const SubmitCase = () => {
         <div>
           <h1 className="text-3xl font-bold text-brand-primary">Submit Event or CSV Batch</h1>
           <p className="text-slate-500 mt-1">
-            Run calibrated threat inference, confidence routing, and RAG explanation.
+            UNSW-NB15 calibrated threat inference, confidence routing, and RAG explanation.
           </p>
         </div>
 
-        {/* Mode Toggle */}
         <div className="inline-flex rounded-lg border border-brand-primary/20 bg-white p-1 self-start">
           <button
             type="button"
@@ -203,51 +200,25 @@ const SubmitCase = () => {
         </div>
       </div>
 
-      {/* Schema Switcher */}
       <div className="card-highlighted flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-brand-primary">
-            Feature Schema Pipeline
+            Active Pipeline: UNSW-NB15 (12 TRAIN-Selected Features)
           </p>
           <p className="text-sm text-slate-600 mt-0.5">
-            {dataset === 'unsw_nb15'
-              ? 'UNSW-NB15 Real Network Flow Pipeline (12 TRAIN-selected features + Isotonic calibration)'
-              : 'Demo Synthetic Pipeline (12 original event features)'}
+            Values are validated against the train schema, calibrated, and routed automatically.
           </p>
         </div>
-        <div className="flex gap-2">
+        {mode === 'single' && schemaInfo?.example && (
           <button
             type="button"
-            disabled={!unswAvailable}
-            onClick={() => {
-              setDataset('unsw_nb15');
-              setCsvResult(null);
-              setError(null);
-            }}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
-              dataset === 'unsw_nb15'
-                ? 'bg-brand-primary text-white border-brand-primary'
-                : 'bg-white text-brand-primary border-brand-primary/20 hover:bg-brand-secondary/60'
-            } disabled:opacity-40`}
+            onClick={fillTrainMedians}
+            className="btn-secondary text-xs inline-flex items-center gap-1.5 self-start shrink-0"
           >
-            UNSW-NB15 (Real)
+            <Sparkles className="w-4 h-4" />
+            Fill Train Median Values
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDataset('demo');
-              setCsvResult(null);
-              setError(null);
-            }}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold border transition-colors ${
-              dataset === 'demo'
-                ? 'bg-brand-primary text-white border-brand-primary'
-                : 'bg-white text-brand-primary border-brand-primary/20 hover:bg-brand-secondary/60'
-            }`}
-          >
-            Demo (12-Feature)
-          </button>
-        </div>
+        )}
       </div>
 
       {error && (
@@ -260,9 +231,10 @@ const SubmitCase = () => {
       {mode === 'single' ? (
         <div className="card">
           <form onSubmit={handleSingleSubmit} className="space-y-6">
-            {dataset === 'unsw_nb15' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                {Object.keys(UNSW_DEFAULT).map((key) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {columns.map((key) => {
+                const meta = fieldsMeta[key] || {};
+                return (
                   <div key={key}>
                     <label className="block text-xs font-semibold text-brand-primary mb-1">
                       {UNSW_LABELS[key] || key}
@@ -270,75 +242,22 @@ const SubmitCase = () => {
                     <input
                       type="number"
                       step="any"
-                      min="0"
+                      min={meta.min ?? 0}
+                      max={key === 'sttl' || key === 'dttl' ? 255 : undefined}
                       name={key}
-                      value={unswForm[key]}
-                      onChange={handleUnswChange}
+                      value={formValues[key] ?? ''}
+                      onChange={handleFieldChange}
+                      placeholder={meta.train_median !== undefined ? `train median: ${meta.train_median}` : ''}
                       className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary/30 focus:border-brand-primary"
                     />
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Network Bytes</label>
-                  <input type="number" min="0" name="network_bytes" value={demoForm.network_bytes} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Connection Duration (sec)</label>
-                  <input type="number" min="0" step="any" name="connection_duration_sec" value={demoForm.connection_duration_sec} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Failed Login Count</label>
-                  <input type="number" min="0" name="failed_login_count" value={demoForm.failed_login_count} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Unique Ports Contacted</label>
-                  <input type="number" min="0" name="unique_ports_contacted" value={demoForm.unique_ports_contacted} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Outbound Connections</label>
-                  <input type="number" min="0" name="outbound_connections" value={demoForm.outbound_connections} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Unusual Login Hour (0/1)</label>
-                  <input type="number" min="0" max="1" name="unusual_login_hour" value={demoForm.unusual_login_hour} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Payload Size (KB)</label>
-                  <input type="number" min="0" step="any" name="payload_size_kb" value={demoForm.payload_size_kb} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Reputation Score (0-100)</label>
-                  <input type="number" min="0" max="100" step="any" name="reputation_score" value={demoForm.reputation_score} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Previous Incidents</label>
-                  <input type="number" min="0" name="previous_incidents" value={demoForm.previous_incidents} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Connection Frequency</label>
-                  <input type="number" min="0" step="0.1" name="connection_frequency" value={demoForm.connection_frequency} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Protocol Type</label>
-                  <select name="protocol_type" value={demoForm.protocol_type} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono">
-                    <option value="TCP">TCP</option>
-                    <option value="UDP">UDP</option>
-                    <option value="ICMP">ICMP</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-brand-primary mb-1">Is Foreign Location (0/1)</label>
-                  <input type="number" min="0" max="1" name="is_foreign_location" value={demoForm.is_foreign_location} onChange={handleDemoChange} className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono" />
-                </div>
-              </div>
-            )}
+                );
+              })}
+            </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || columns.length === 0}
               className="btn-primary w-full py-3 text-base flex items-center justify-center gap-2"
             >
               <Send className="w-4 h-4" />
@@ -352,15 +271,16 @@ const SubmitCase = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-2.5">
                 <FileSpreadsheet className="w-5 h-5 text-brand-primary" />
-                <h2 className="text-lg font-bold text-brand-primary">Batch CSV Ingestion</h2>
+                <h2 className="text-lg font-bold text-brand-primary">Batch CSV Ingestion (UNSW-NB15)</h2>
               </div>
               <button
                 type="button"
                 onClick={downloadSampleCsv}
+                disabled={!schemaInfo?.example}
                 className="btn-secondary text-xs inline-flex items-center gap-1.5 self-start"
               >
                 <Download className="w-4 h-4" />
-                Download Sample CSV ({dataset})
+                Download Train-Median CSV Template
               </button>
             </div>
 
@@ -371,7 +291,7 @@ const SubmitCase = () => {
                   {csvFile ? csvFile.name : 'Choose a .csv file to validate and score'}
                 </span>
                 <span className="text-xs text-slate-500 mt-1 block">
-                  Validates required columns, numeric bounds, and runs the shared ML + calibration pipeline.
+                  Requires the 12 UNSW-NB15 columns and runs the shared ML + calibration pipeline.
                 </span>
                 <input
                   type="file"

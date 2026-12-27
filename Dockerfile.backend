@@ -13,8 +13,8 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 
 COPY . .
 
-# Build demo and UNSW-NB15 model, calibrator, routing, and RAG seed caches on fresh clones
-RUN python ml_pipeline.py && python scripts/run_experiments.py && python populate_db.py --build-cache
+# Build UNSW-NB15 model, calibrator, routing, and train-only RAG seed cache on fresh clones
+RUN python scripts/run_experiments.py && python populate_db.py --build-cache
 
 EXPOSE 8000
 

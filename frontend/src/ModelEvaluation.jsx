@@ -79,9 +79,9 @@ const ModelEvaluation = () => {
     );
   }
 
-  // Build PR Curve chart data across balanced models (lr_balanced, rf_balanced, xgb_unbalanced)
-  const prModels = (exp?.models_reduced || []).filter((m) =>
-    ['lr_balanced', 'rf_balanced', 'xgb_unbalanced'].includes(m.key)
+  // Build PR Curve chart data dynamically from saved models in experiments.json
+  const prModels = (exp?.models_reduced || []).filter(
+    (m) => m.balanced || m.key === exp?.best_reduced_model_key
   );
   const prGrid = Array.from({ length: 21 }, (_, idx) => {
     const rTarget = Number((idx * 0.05).toFixed(2));

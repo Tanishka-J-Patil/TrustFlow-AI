@@ -40,9 +40,8 @@ jobs:
           pip install -r requirements.txt
           pip install pytest
 
-      - name: Build demo and UNSW model artifacts
+      - name: Build UNSW-NB15 model and RAG cache artifacts
         run: |
-          python ml_pipeline.py
           python scripts/run_experiments.py
           python populate_db.py --build-cache
 

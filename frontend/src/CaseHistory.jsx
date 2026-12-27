@@ -126,7 +126,6 @@ const CaseHistory = () => {
                 <tr className="bg-brand-secondary text-brand-primary uppercase text-xs tracking-wider">
                   <th className="p-4">Case ID</th>
                   <th className="p-4">Timestamp</th>
-                  <th className="p-4">Schema</th>
                   <th className="p-4">AI Prob</th>
                   <th className="p-4">Routing</th>
                   <th className="p-4">Final Decision</th>
@@ -138,7 +137,6 @@ const CaseHistory = () => {
                   <tr key={c.case_id} className="border-t border-slate-100 hover:bg-brand-secondary/25 transition-colors">
                     <td className="p-4 font-mono text-brand-primary font-semibold">{c.case_id}</td>
                     <td className="p-4 text-slate-600">{new Date(c.created_at).toLocaleString()}</td>
-                    <td className="p-4 font-mono text-xs text-slate-600">{c.dataset || 'demo'}</td>
                     <td className="p-4 font-mono font-bold text-brand-primary">
                       {(c.attack_probability * 100).toFixed(1)}%
                     </td>

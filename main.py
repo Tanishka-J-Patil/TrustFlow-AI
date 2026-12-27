@@ -6,25 +6,25 @@ import json
 import os
 import sys
 import uuid
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Optional
 
 import joblib
 import jwt
-import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, Body
+from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from passlib.context import CryptContext
 from pydantic import BaseModel
 from pymongo import MongoClient
+from typing import Literal
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
-from trustflow.preprocessing import preprocess_demo_df, transform_unsw_df
+from trustflow.preprocessing import transform_unsw_df
 from trustflow.rag import (
     RAGEngine,
     generate_grounded_explanation,
@@ -33,7 +33,6 @@ from trustflow.rag import (
 )
 from trustflow.routing import apply_calibrator_probs, route_probability
 from trustflow.schemas import (
-    EventFeatures,
     UNSWReducedFeatures,
     get_required_columns,
     validate_csv_dataframe,
@@ -110,88 +109,58 @@ mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 client = MongoClient(mongo_uri)
 db = client.trustflow
 
-
-# Load Demo ML artifacts
-try:
-    xgb_model = joblib.load(os.path.join(ROOT_DIR, "xgb_model.joblib"))
-    rf_model = joblib.load(os.path.join(ROOT_DIR, "rf_model.joblib"))
-    with open(os.path.join(ROOT_DIR, "preprocessing_params.json"), "r") as f:
-        demo_params = json.load(f)
-    imputation_values = demo_params["imputation_values"]
-    outlier_bounds = demo_params["outlier_bounds"]
-    best_model_name = demo_params.get("best_model_name", "XGBoost")
-    demo_expected_cols = demo_params.get("expected_columns")
-
-    demo_cal_path = os.path.join(ROOT_DIR, "calibrator_demo.joblib")
-    if os.path.exists(demo_cal_path):
-        demo_cal_bundle = joblib.load(demo_cal_path)
-        demo_cal_method = demo_cal_bundle.get("method", "raw")
-        demo_cal_obj = demo_cal_bundle.get("calibrator")
-    else:
-        demo_cal_method = "raw"
-        demo_cal_obj = None
-except Exception as e:
-    raise RuntimeError("Could not load Demo ML models. Ensure you run ml_pipeline.py first.") from e
-
-
-# Load UNSW-NB15 ML artifacts (optional at import until scripts/run_experiments.py is run)
+# Load UNSW-NB15 ML artifacts
 UNSW_DIR = os.path.join(ROOT_DIR, "artifacts", "unsw_nb15")
-unsw_artifacts: Dict[str, Any] = {"available": False}
 
 
-def _load_unsw_artifacts() -> None:
+def _load_unsw_artifacts() -> Dict[str, Any]:
     model_path = os.path.join(UNSW_DIR, "best_reduced_model.joblib")
     prep_path = os.path.join(UNSW_DIR, "preprocessing_reduced.json")
     cal_path = os.path.join(UNSW_DIR, "calibrator.joblib")
     exp_path = os.path.join(UNSW_DIR, "experiments.json")
     route_path = os.path.join(UNSW_DIR, "routing_eval.json")
-    if not (os.path.exists(model_path) and os.path.exists(prep_path)):
-        return
+
+    if not (os.path.exists(model_path) and os.path.exists(prep_path) and os.path.exists(route_path)):
+        raise RuntimeError(
+            "UNSW-NB15 artifacts not found. Run scripts/prepare_unsw_nb15.py and scripts/run_experiments.py first."
+        )
+
     with open(prep_path, "r") as f:
         prep_params = json.load(f)
-    exp_meta = {}
-    if os.path.exists(exp_path):
-        with open(exp_path, "r") as f:
-            exp_meta = json.load(f)
-    route_meta = {}
-    if os.path.exists(route_path):
-        with open(route_path, "r") as f:
-            route_meta = json.load(f)
+    with open(exp_path, "r") as f:
+        exp_meta = json.load(f)
+    with open(route_path, "r") as f:
+        route_meta = json.load(f)
+
     cal_bundle = joblib.load(cal_path) if os.path.exists(cal_path) else {"method": "raw", "calibrator": None}
 
-    unsw_artifacts.update({
-        "available": True,
+    return {
         "model": joblib.load(model_path),
         "prep_params": prep_params,
         "cal_method": cal_bundle.get("method", "raw"),
         "cal_obj": cal_bundle.get("calibrator"),
-        "model_name": exp_meta.get("best_reduced_model_name", "UNSW-NB15 Model"),
+        "model_name": exp_meta["best_reduced_model_name"],
         "needs_scaling": bool(exp_meta.get("best_reduced_needs_scaling", False)),
         "feature_importances": exp_meta.get("best_reduced_feature_importances", {}),
-        "low_threshold": float(route_meta.get("selected_low_threshold", 0.20)),
-        "high_threshold": float(route_meta.get("selected_high_threshold", 0.75)),
-    })
+        "low_threshold": float(route_meta["selected_low_threshold"]),
+        "high_threshold": float(route_meta["selected_high_threshold"]),
+        "met_error_target": bool(route_meta.get("met_error_target", False)),
+    }
 
 
-_load_unsw_artifacts()
+unsw_artifacts = _load_unsw_artifacts()
 
-# Precompute separate train-only RAG embedding matrices per dataset
+# Precompute UNSW-NB15 train-only RAG embedding matrix once at startup
 rag_shared_model = load_embedding_model("all-MiniLM-L6-v2")
-rag_engines: Dict[str, RAGEngine] = {
-    "unsw_nb15": RAGEngine("all-MiniLM-L6-v2", model=rag_shared_model, dataset="unsw_nb15"),
-    "demo": RAGEngine("all-MiniLM-L6-v2", model=rag_shared_model, dataset="demo"),
-}
-rag_engine = rag_engines["unsw_nb15"]
+rag_engine = RAGEngine("all-MiniLM-L6-v2", model=rag_shared_model, dataset="unsw_nb15")
 
 
 def init_rag_engines(target_db: Any = None, force_reseed: bool = False) -> Dict[str, int]:
-    """Ensure train-only historical cases are seeded in MongoDB and load separate RAG matrices."""
+    """Ensure UNSW-NB15 train-only historical cases are seeded in MongoDB and load RAG matrix."""
     active_db = target_db if target_db is not None else db
     seed_historical_cases(active_db, model=rag_shared_model, force_reseed=force_reseed)
-    loaded: Dict[str, int] = {}
-    for ds, engine in rag_engines.items():
-        loaded[ds] = engine.load_from_collection(active_db.historical_cases, dataset=ds)
-    return loaded
+    count = rag_engine.load_from_collection(active_db.historical_cases, dataset="unsw_nb15")
+    return {"unsw_nb15": count}
 
 
 try:
@@ -200,85 +169,34 @@ except Exception:
     pass
 
 
-def _get_thresholds(dataset: str = "unsw_nb15") -> tuple[float, float]:
-    settings = db.settings.find_one({"dataset": dataset})
+def _get_thresholds() -> tuple[float, float]:
+    settings = db.settings.find_one({"dataset": "unsw_nb15"})
     if not settings:
-        # Backward-compat check only if legacy untagged doc exists and dataset is unsw_nb15
         settings = db.settings.find_one({"dataset": {"$exists": False}}) or {}
-    if dataset == "unsw_nb15" and unsw_artifacts.get("available"):
-        default_low = unsw_artifacts["low_threshold"]
-        default_high = unsw_artifacts["high_threshold"]
-    else:
-        default_low = float(demo_params.get("low_threshold", 0.0))
-        default_high = float(demo_params.get("high_threshold", 1.0))
-    low_t = float(settings.get("low_threshold", default_low))
-    high_t = float(settings.get("high_threshold", default_high))
+    low_t = float(settings.get("low_threshold", unsw_artifacts["low_threshold"]))
+    high_t = float(settings.get("high_threshold", unsw_artifacts["high_threshold"]))
     return low_t, high_t
 
 
-def _get_top_features(dataset: str = "unsw_nb15") -> List[Dict[str, Any]]:
-    if dataset == "unsw_nb15" and unsw_artifacts.get("available"):
-        fi = unsw_artifacts.get("feature_importances") or {}
-        sorted_fi = sorted(fi.items(), key=lambda x: x[1], reverse=True)[:5]
-        return [{"feature": k, "importance": float(v)} for k, v in sorted_fi]
-
-    metrics_doc = db.model_metrics.find_one(
-        {"model_name": {"$in": [best_model_name, f"{best_model_name} (Balanced)"]}},
-        sort=[("evaluated_at", -1)],
-    )
-    fi = metrics_doc.get("feature_importances") if metrics_doc else None
-    if not fi:
-        try:
-            with open(os.path.join(ROOT_DIR, "metrics.json"), "r") as f:
-                local_metrics = json.load(f)
-            metric_key = "rf" if best_model_name == "Random Forest" else "xgb"
-            fi = local_metrics.get(metric_key, {}).get("feature_importances")
-        except Exception:
-            fi = None
-    if not fi:
-        return []
+def _get_top_features() -> List[Dict[str, Any]]:
+    fi = unsw_artifacts.get("feature_importances") or {}
     sorted_fi = sorted(fi.items(), key=lambda x: x[1], reverse=True)[:5]
     return [{"feature": k, "importance": float(v)} for k, v in sorted_fi]
 
 
-def _predict_batch_and_route(
-    records: List[Dict[str, Any]],
-    dataset: str = "unsw_nb15",
-) -> Dict[str, Any]:
-    """Single shared preprocessing + calibration + routing path for single & CSV batch inference."""
+def _predict_batch_and_route(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Shared preprocessing + calibration + routing path for single & CSV batch UNSW-NB15 inference."""
     df_raw = pd.DataFrame(records)
-    low_t, high_t = _get_thresholds(dataset)
+    low_t, high_t = _get_thresholds()
 
-    if dataset == "unsw_nb15":
-        if not unsw_artifacts.get("available"):
-            raise HTTPException(
-                status_code=503,
-                detail="UNSW-NB15 model artifacts are not available. Run scripts/run_experiments.py first.",
-            )
-        X_proc = transform_unsw_df(
-            df_raw,
-            unsw_artifacts["prep_params"],
-            scale=unsw_artifacts["needs_scaling"],
-        )
-        raw_probs = unsw_artifacts["model"].predict_proba(X_proc)[:, 1]
-        cal_method = unsw_artifacts["cal_method"]
-        cal_probs = apply_calibrator_probs(raw_probs, unsw_artifacts["cal_obj"], method=cal_method)
-        model_label = unsw_artifacts["model_name"]
-    else:
-        is_rf = best_model_name == "Random Forest"
-        model = rf_model if is_rf else xgb_model
-        exp_cols = list(model.feature_names_in_) if hasattr(model, "feature_names_in_") else demo_expected_cols
-        X_proc = preprocess_demo_df(
-            df_raw,
-            imputation_values=imputation_values,
-            outlier_bounds=outlier_bounds,
-            for_rf=is_rf,
-            expected_columns=exp_cols,
-        )
-        raw_probs = model.predict_proba(X_proc)[:, 1]
-        cal_method = demo_cal_method
-        cal_probs = apply_calibrator_probs(raw_probs, demo_cal_obj, method=cal_method)
-        model_label = best_model_name
+    X_proc = transform_unsw_df(
+        df_raw,
+        unsw_artifacts["prep_params"],
+        scale=unsw_artifacts["needs_scaling"],
+    )
+    raw_probs = unsw_artifacts["model"].predict_proba(X_proc)[:, 1]
+    cal_method = unsw_artifacts["cal_method"]
+    cal_probs = apply_calibrator_probs(raw_probs, unsw_artifacts["cal_obj"], method=cal_method)
 
     items = []
     for rec, raw_p, cal_p in zip(records, raw_probs, cal_probs):
@@ -294,8 +212,8 @@ def _predict_batch_and_route(
         })
 
     return {
-        "dataset": dataset,
-        "model_used": model_label,
+        "dataset": "unsw_nb15",
+        "model_used": unsw_artifacts["model_name"],
         "calibrator_used": cal_method,
         "low_threshold": low_t,
         "high_threshold": high_t,
@@ -331,49 +249,26 @@ def login(form_data: OAuth2PasswordRequestForm = Depends()):
 
 @app.get("/schemas")
 def get_schemas(user: str = Depends(get_current_user)):
-    unsw_schema = unsw_artifacts.get("prep_params", {}).get("validation_schema", {}) if unsw_artifacts.get("available") else {}
-    return {
-        "demo": {
-            "columns": get_required_columns("demo"),
-            "available": True,
-            "example": EventFeatures(
-                network_bytes=5000,
-                connection_duration_sec=120,
-                failed_login_count=0,
-                unique_ports_contacted=1,
-                outbound_connections=2,
-                unusual_login_hour=0,
-                payload_size_kb=15.5,
-                reputation_score=80,
-                previous_incidents=0,
-                connection_frequency=0.5,
-                protocol_type="TCP",
-                is_foreign_location=0,
-            ).model_dump(),
-        },
-        "unsw_nb15": {
-            "columns": get_required_columns("unsw_nb15"),
-            "available": bool(unsw_artifacts.get("available")),
-            "fields": unsw_schema,
-            "example": {k: v.get("example", 0) for k, v in unsw_schema.items()} if unsw_schema else {},
-        },
-    }
+    unsw_schema = unsw_artifacts["prep_params"].get("validation_schema", {})
+    return sanitize_json_value({
+        "dataset": "unsw_nb15",
+        "columns": get_required_columns("unsw_nb15"),
+        "fields": unsw_schema,
+        "example": {k: v.get("example", 0) for k, v in unsw_schema.items()},
+    })
 
 
-def _create_single_case(record: Dict[str, Any], dataset: str) -> Dict[str, Any]:
-    batch_out = _predict_batch_and_route([record], dataset=dataset)
+def _create_single_case(record: Dict[str, Any]) -> Dict[str, Any]:
+    batch_out = _predict_batch_and_route([record])
     item = batch_out["items"][0]
 
-    engine = rag_engines.get(dataset)
-    if engine is None:
-        raise HTTPException(status_code=400, detail=f"Unsupported dataset: {dataset}")
-    if engine.embedding_matrix is None:
+    if rag_engine.embedding_matrix is None:
         try:
             init_rag_engines(db)
         except Exception:
             pass
 
-    similar_cases, relevance = engine.retrieve(record, top_k=5)
+    similar_cases, relevance = rag_engine.retrieve(record, top_k=5)
     explanation, explanation_status = generate_grounded_explanation(
         prediction=item["predicted_label"],
         evidence=similar_cases,
@@ -381,12 +276,12 @@ def _create_single_case(record: Dict[str, Any], dataset: str) -> Dict[str, Any]:
         attack_probability=item["attack_probability"],
     )
 
-    top_features = _get_top_features(dataset)
+    top_features = _get_top_features()
     case_id = f"CASE_{uuid.uuid4().hex[:8].upper()}"
 
     result = {
         "case_id": case_id,
-        "dataset": dataset,
+        "dataset": "unsw_nb15",
         "input_data": record,
         "raw_probability": item["raw_probability"],
         "attack_probability": item["attack_probability"],
@@ -412,23 +307,14 @@ def _create_single_case(record: Dict[str, Any], dataset: str) -> Dict[str, Any]:
 
 
 @app.post("/predict")
-def predict_event(
-    data: Union[UNSWReducedFeatures, EventFeatures],
-    user: str = Depends(get_current_user),
-):
-    dataset = "unsw_nb15" if isinstance(data, UNSWReducedFeatures) else "demo"
-    return _create_single_case(data.model_dump(), dataset=dataset)
-
-
 @app.post("/predict-unsw")
-def predict_unsw_event(data: UNSWReducedFeatures, user: str = Depends(get_current_user)):
-    return _create_single_case(data.model_dump(), dataset="unsw_nb15")
+def predict_event(data: UNSWReducedFeatures, user: str = Depends(get_current_user)):
+    return _create_single_case(data.model_dump())
 
 
 @app.post("/predict-csv")
 async def predict_csv(
     file: UploadFile = File(...),
-    dataset: Literal["demo", "unsw_nb15"] = Query("unsw_nb15"),
     persist: bool = Query(False),
     user: str = Depends(get_current_user),
 ):
@@ -445,26 +331,24 @@ async def predict_csv(
         raise HTTPException(status_code=400, detail="Uploaded CSV contains headers but zero data rows.")
 
     try:
-        valid_indices, valid_records, row_errors = validate_csv_dataframe(df, dataset=dataset)
+        valid_indices, valid_records, row_errors = validate_csv_dataframe(df, dataset="unsw_nb15")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
     error_map = {e["row_index"]: e["errors"] for e in row_errors}
 
-    batch_out = None
-    if valid_records:
-        batch_out = _predict_batch_and_route(valid_records, dataset=dataset)
+    batch_out = _predict_batch_and_route(valid_records) if valid_records else None
 
     valid_map: Dict[int, Dict[str, Any]] = {}
     if batch_out:
-        top_features = _get_top_features(dataset)
+        top_features = _get_top_features()
         for row_idx, item in zip(valid_indices, batch_out["items"]):
             case_id = f"CASE_{uuid.uuid4().hex[:8].upper()}"
             row_res = {
                 "row_index": row_idx,
                 "status": "ok",
                 "case_id": case_id,
-                "dataset": dataset,
+                "dataset": "unsw_nb15",
                 "input_data": item["input_data"],
                 "raw_probability": item["raw_probability"],
                 "attack_probability": item["attack_probability"],
@@ -504,11 +388,11 @@ async def predict_csv(
                 "errors": error_map.get(row_idx, ["Invalid row"]),
             })
 
-    low_t, high_t = _get_thresholds(dataset)
+    low_t, high_t = _get_thresholds()
     return sanitize_json_value({
-        "dataset": dataset,
-        "model_used": batch_out["model_used"] if batch_out else (unsw_artifacts.get("model_name") if dataset == "unsw_nb15" else best_model_name),
-        "calibrator_used": batch_out["calibrator_used"] if batch_out else (unsw_artifacts.get("cal_method", "raw") if dataset == "unsw_nb15" else demo_cal_method),
+        "dataset": "unsw_nb15",
+        "model_used": unsw_artifacts["model_name"],
+        "calibrator_used": unsw_artifacts["cal_method"],
         "low_threshold": low_t,
         "high_threshold": high_t,
         "summary": {
@@ -578,15 +462,9 @@ def get_metrics(user: str = Depends(get_current_user)):
     }
 
 
-@app.get("/model-performance")
-def get_model_performance(user: str = Depends(get_current_user)):
-    metrics = list(db.model_metrics.find({}, {"_id": 0}))
-    return {"metrics": sanitize_json_value(metrics)}
-
-
 @app.get("/evaluation-artifacts")
 def get_evaluation_artifacts(user: str = Depends(get_current_user)):
-    """Return saved offline experiment artifacts (never fabricated)."""
+    """Return saved offline UNSW-NB15 experiment artifacts (never fabricated)."""
     def _load_json(path: str) -> Any:
         if os.path.exists(path):
             with open(path, "r") as f:
@@ -599,34 +477,24 @@ def get_evaluation_artifacts(user: str = Depends(get_current_user)):
         "calibration": _load_json(os.path.join(UNSW_DIR, "calibration_results.json")),
         "routing": _load_json(os.path.join(UNSW_DIR, "routing_eval.json")),
         "rag": _load_json(os.path.join(ROOT_DIR, "artifacts", "rag_eval.json")),
-        "demo_metrics": _load_json(os.path.join(ROOT_DIR, "metrics.json")),
     })
 
 
 @app.get("/settings")
-def get_settings(
-    dataset: Literal["unsw_nb15", "demo"] = Query("unsw_nb15"),
-    user: str = Depends(get_current_user),
-):
-    low_t, high_t = _get_thresholds(dataset)
-    unsw_low, unsw_high = _get_thresholds("unsw_nb15")
-    demo_low, demo_high = _get_thresholds("demo")
+def get_settings(user: str = Depends(get_current_user)):
+    low_t, high_t = _get_thresholds()
     return sanitize_json_value({
-        "dataset": dataset,
+        "dataset": "unsw_nb15",
         "low_threshold": low_t,
         "high_threshold": high_t,
-        "thresholds": {
-            "unsw_nb15": {"low_threshold": unsw_low, "high_threshold": unsw_high},
-            "demo": {"low_threshold": demo_low, "high_threshold": demo_high},
-        },
+        "recommended_low_threshold": unsw_artifacts["low_threshold"],
+        "recommended_high_threshold": unsw_artifacts["high_threshold"],
+        "met_error_target": unsw_artifacts["met_error_target"],
     })
 
 
 @app.put("/settings")
 def update_settings(settings: dict = Body(...), user: str = Depends(get_current_user)):
-    dataset = settings.get("dataset", "unsw_nb15")
-    if dataset not in ("unsw_nb15", "demo"):
-        raise HTTPException(status_code=400, detail="dataset must be 'unsw_nb15' or 'demo'.")
     if "low_threshold" not in settings or "high_threshold" not in settings:
         raise HTTPException(status_code=400, detail="Both low_threshold and high_threshold are required.")
     try:
@@ -638,11 +506,11 @@ def update_settings(settings: dict = Body(...), user: str = Depends(get_current_
         raise HTTPException(status_code=400, detail="Thresholds must satisfy 0 <= low_threshold < high_threshold <= 1.")
 
     db.settings.update_one(
-        {"dataset": dataset},
-        {"$set": {"dataset": dataset, "low_threshold": low_t, "high_threshold": high_t}},
+        {"dataset": "unsw_nb15"},
+        {"$set": {"dataset": "unsw_nb15", "low_threshold": low_t, "high_threshold": high_t}},
         upsert=True,
     )
-    return {"status": "success", "dataset": dataset, "low_threshold": low_t, "high_threshold": high_t}
+    return {"status": "success", "dataset": "unsw_nb15", "low_threshold": low_t, "high_threshold": high_t}
 
 
 @app.get("/case-history")
