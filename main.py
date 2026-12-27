@@ -27,6 +27,7 @@ if ROOT_DIR not in sys.path:
 from trustflow.preprocessing import transform_unsw_df
 from trustflow.rag import (
     RAGEngine,
+    check_explanation_grounding,
     generate_grounded_explanation,
     load_embedding_model,
     sanitize_json_value,
@@ -307,6 +308,17 @@ def get_schemas(user: Dict[str, str] = Depends(get_current_user)):
     })
 
 
+def _evaluate_live_grounding(
+    explanation: str,
+    explanation_status: str,
+    similar_cases: List[Dict[str, Any]],
+) -> tuple[Optional[bool], Optional[Dict[str, Any]]]:
+    if explanation_status != "available":
+        return None, None
+    report = check_explanation_grounding(explanation, similar_cases)
+    return bool(report["is_grounded"]), report
+
+
 def _create_single_case(record: Dict[str, Any]) -> Dict[str, Any]:
     batch_out = _predict_batch_and_route([record])
     item = batch_out["items"][0]
@@ -323,6 +335,9 @@ def _create_single_case(record: Dict[str, Any]) -> Dict[str, Any]:
         evidence=similar_cases,
         query_features=record,
         attack_probability=item["attack_probability"],
+    )
+    explanation_grounded, grounding_check = _evaluate_live_grounding(
+        explanation, explanation_status, similar_cases
     )
 
     top_features = _get_top_features()
@@ -345,6 +360,8 @@ def _create_single_case(record: Dict[str, Any]) -> Dict[str, Any]:
         "evidence_relevance": relevance,
         "explanation": explanation,
         "explanation_status": explanation_status,
+        "explanation_grounded": explanation_grounded,
+        "grounding_check": grounding_check,
         "human_decision": None,
         "reviewed_by": None,
         "created_at": _utc_now_iso(),
@@ -428,6 +445,8 @@ async def predict_csv(
                     "evidence_relevance": 0.0,
                     "explanation": None,
                     "explanation_status": "not_generated",
+                    "explanation_grounded": None,
+                    "grounding_check": None,
                     "human_decision": None,
                     "reviewed_by": None,
                     "created_at": _utc_now_iso(),
@@ -654,12 +673,17 @@ def generate_case_explanation(case_id: str, user: Dict[str, str] = Depends(get_c
         query_features=record,
         attack_probability=case.get("attack_probability"),
     )
+    explanation_grounded, grounding_check = _evaluate_live_grounding(
+        explanation, explanation_status, similar_cases
+    )
 
     update_fields = {
         "similar_cases": similar_cases,
         "evidence_relevance": relevance,
         "explanation": explanation,
         "explanation_status": explanation_status,
+        "explanation_grounded": explanation_grounded,
+        "grounding_check": grounding_check,
         "explanation_generated_at": _utc_now_iso(),
     }
     db.cases.update_one({"case_id": case_id}, {"$set": update_fields})

@@ -357,6 +357,31 @@ class IntegrationAPITests(unittest.TestCase):
         for cid in created:
             self.assertEqual(self.client.delete(f"/case/{cid}", headers=self.admin_headers).status_code, 200)
 
+    def test_live_grounding_flags_hallucinations_and_passes_valid(self):
+        # 1. Hallucinated case ID and score -> flagged False on /predict
+        with patch(
+            "main.generate_grounded_explanation",
+            return_value=("Similar to UNSW_TR_999999 with similarity 0.99.", "available"),
+        ):
+            r_bad = self.client.post("/predict", json=_sample_unsw_event(), headers=self.headers)
+        self.assertEqual(r_bad.status_code, 200, r_bad.text)
+        b = r_bad.json()
+        self.assertFalse(b["explanation_grounded"])
+        self.assertIn("UNSW_TR_999999", b["grounding_check"]["ungrounded_case_ids"])
+        self.assertEqual(self.client.delete(f"/case/{b['case_id']}", headers=self.admin_headers).status_code, 200)
+
+        # 2. Grounded response on /case/{id}/explain -> True
+        with patch(
+            "main.generate_grounded_explanation",
+            return_value=("Matched retrieved historical evidence.", "available"),
+        ):
+            r_ok = self.client.post("/predict", json=_sample_unsw_event(), headers=self.headers)
+        self.assertEqual(r_ok.status_code, 200, r_ok.text)
+        ok_body = r_ok.json()
+        self.assertTrue(ok_body["explanation_grounded"])
+        self.assertEqual(ok_body["grounding_check"]["ungrounded_case_ids"], [])
+        self.assertEqual(self.client.delete(f"/case/{ok_body['case_id']}", headers=self.admin_headers).status_code, 200)
+
 
 if __name__ == "__main__":
     unittest.main()

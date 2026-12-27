@@ -71,6 +71,8 @@ const DecisionResult = () => {
     evidence_relevance,
     explanation,
     explanation_status,
+    explanation_grounded,
+    grounding_check,
     model_used,
     human_decision,
     reviewed_by,
@@ -226,10 +228,18 @@ const DecisionResult = () => {
           </div>
 
           <div className="bg-white p-4 rounded-xl border border-brand-primary/15 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-brand-primary uppercase font-bold tracking-wider">
-                Generated Reasoning
-              </span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-brand-primary uppercase font-bold tracking-wider">
+                  Generated Reasoning
+                </span>
+                {explanation_grounded === true && (
+                  <span className="badge-clear text-[10px] py-0.5 px-2">Grounded</span>
+                )}
+                {explanation_grounded === false && (
+                  <span className="badge-escalate text-[10px] py-0.5 px-2">Grounding Flagged</span>
+                )}
+              </div>
               {isExplanationUnavailable && (
                 <button
                   type="button"
@@ -242,6 +252,22 @@ const DecisionResult = () => {
                 </button>
               )}
             </div>
+            {explanation_grounded === false && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-900 text-xs space-y-1">
+                <p className="font-semibold">
+                  Grounding check flagged unverified references in the explanation:
+                </p>
+                {grounding_check?.ungrounded_case_ids?.length > 0 && (
+                  <p>Case IDs: {grounding_check.ungrounded_case_ids.join(', ')}</p>
+                )}
+                {grounding_check?.ungrounded_scores?.length > 0 && (
+                  <p>Similarity scores: {grounding_check.ungrounded_scores.join(', ')}</p>
+                )}
+                {grounding_check?.ungrounded_labels?.length > 0 && (
+                  <p>Labels: {grounding_check.ungrounded_labels.join(', ')}</p>
+                )}
+              </div>
+            )}
             {explainError && (
               <div className="p-2 rounded bg-red-50 border border-red-200 text-red-800 text-xs">
                 {explainError}

@@ -155,11 +155,19 @@ const ReviewQueue = () => {
                         ))}
                     </div>
 
-                    <div className="bg-brand-surface p-3.5 rounded-lg border border-slate-200">
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <h3 className="text-xs font-bold text-brand-primary uppercase tracking-wider">
-                          AI Explanation
-                        </h3>
+                    <div className="bg-brand-surface p-3.5 rounded-lg border border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-xs font-bold text-brand-primary uppercase tracking-wider">
+                            AI Explanation
+                          </h3>
+                          {c.explanation_grounded === true && (
+                            <span className="badge-clear text-[10px] py-0.5 px-2">Grounded</span>
+                          )}
+                          {c.explanation_grounded === false && (
+                            <span className="badge-escalate text-[10px] py-0.5 px-2">Grounding Flagged</span>
+                          )}
+                        </div>
                         {unavail && (
                           <button
                             type="button"
@@ -172,6 +180,11 @@ const ReviewQueue = () => {
                           </button>
                         )}
                       </div>
+                      {c.explanation_grounded === false && (
+                        <p className="text-xs text-red-800 bg-red-50 border border-red-200 rounded px-2.5 py-1.5">
+                          Warning: grounding check flagged unverified case IDs, scores, or labels in this explanation.
+                        </p>
+                      )}
                       {unavail ? (
                         <p className="text-xs text-amber-800 flex items-center gap-1.5">
                           <Info className="w-4 h-4 shrink-0" />
