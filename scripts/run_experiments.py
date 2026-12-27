@@ -40,7 +40,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from trustflow.preprocessing import fit_unsw_preprocessor, transform_unsw_df
-from trustflow.routing import apply_calibrator_probs
+from trustflow.routing import apply_calibrator_probs, select_thresholds_or_human_review
 
 SPLIT_DIR = os.path.join(ROOT_DIR, "data", "unsw_nb15", "splits")
 ARTIFACT_DIR = os.path.join(ROOT_DIR, "artifacts", "unsw_nb15")
@@ -494,27 +494,19 @@ def main() -> None:
     high_grid = np.round(np.arange(0.55, 0.96, 0.05), 2)
     val_sweep = evaluate_routing_grid(y_val, val_cal_probs, low_grid, high_grid)
 
-    # Rule: maximize automation_rate subject to automated_error_rate <= 0.02 (2% cap)
-    strict_candidates = [r for r in val_sweep if r["automated_error_rate"] <= 0.02 and r["automation_rate"] > 0]
-    cap_5_candidates = [r for r in val_sweep if r["automated_error_rate"] <= 0.05 and r["automation_rate"] > 0]
-
-    if strict_candidates and max(r["automation_rate"] for r in strict_candidates) >= 0.05:
+    # Rule: maximize automation_rate subject to automated_error_rate <= 0.02 (2% cap);
+    # if no pair meets the error target, route everything to HUMAN_REVIEW (0.0, 1.0).
+    sel_low, sel_high, selected_val_point, met_cap = select_thresholds_or_human_review(
+        val_sweep, max_error_rate=0.02
+    )
+    if met_cap:
         chosen_rule = "Maximize validation automation_rate subject to automated_error_rate <= 2.0%"
-        selected_val_point = max(strict_candidates, key=lambda r: r["automation_rate"])
-        note = "2.0% automated error cap achieved >= 5% automation on validation."
-    elif cap_5_candidates:
-        chosen_rule = "Fallback cap: maximize validation automation_rate subject to automated_error_rate <= 5.0% (2.0% cap yielded < 5% automation)"
-        selected_val_point = max(cap_5_candidates, key=lambda r: r["automation_rate"])
-        max_2pct = max((r["automation_rate"] for r in strict_candidates), default=0.0)
-        note = f"Under strict <= 2.0% automated error cap, max validation automation was {max_2pct:.2%}; fell back to <= 5.0% cap."
+        note = "2.0% automated error cap achieved on validation."
     else:
-        chosen_rule = "Fallback: minimum automated_error_rate with non-zero automation"
-        nonzero = [r for r in val_sweep if r["automation_rate"] > 0]
-        selected_val_point = min(nonzero, key=lambda r: r["automated_error_rate"])
-        note = "Neither 2% nor 5% cap was satisfied with >0 automation; selected lowest error non-zero point."
+        chosen_rule = "Fallback to 100% HUMAN_REVIEW (low=0.0, high=1.0): no threshold pair met <= 2.0% error cap"
+        selected_val_point = evaluate_single_threshold(y_val, val_cal_probs, 0.0, 1.0)
+        note = "No threshold pair met the <= 2.0% automated error cap; routing all cases to HUMAN_REVIEW."
 
-    sel_low = selected_val_point["low_threshold"]
-    sel_high = selected_val_point["high_threshold"]
     test_routing_eval = evaluate_single_threshold(y_test, test_cal_probs, sel_low, sel_high)
 
     # Coverage-vs-risk frontier on validation (for each automation_rate bucket or Pareto frontier)
@@ -537,7 +529,7 @@ def main() -> None:
         "selected_high_threshold": sel_high,
         "validation_at_selected": selected_val_point,
         "test_at_selected": test_routing_eval,
-        "strict_2pct_best_on_val": max(strict_candidates, key=lambda r: r["automation_rate"]) if strict_candidates else None,
+        "met_error_target": met_cap,
         "validation_sweep": val_sweep,
         "validation_pareto_frontier": pareto,
     }

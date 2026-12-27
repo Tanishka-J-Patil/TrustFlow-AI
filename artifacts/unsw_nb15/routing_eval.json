@@ -2,7 +2,7 @@
   "model_key": "xgb_unbalanced",
   "calibrator_method": "isotonic",
   "selection_rule": "Maximize validation automation_rate subject to automated_error_rate <= 2.0%",
-  "honest_note": "2.0% automated error cap achieved >= 5% automation on validation.",
+  "honest_note": "2.0% automated error cap achieved on validation.",
   "selected_low_threshold": 0.2,
   "selected_high_threshold": 0.75,
   "validation_at_selected": {
@@ -39,23 +39,7 @@
     "false_clear_rate_overall": 0.0028333333333333335,
     "false_escalate_rate_overall": 0.01
   },
-  "strict_2pct_best_on_val": {
-    "low_threshold": 0.2,
-    "high_threshold": 0.75,
-    "n_total": 6000,
-    "n_auto_clear": 2474,
-    "n_auto_escalate": 2043,
-    "n_human_review": 1483,
-    "false_clears": 19,
-    "false_escalates": 71,
-    "automation_rate": 0.7528333333333334,
-    "human_review_rate": 0.24716666666666667,
-    "automated_error_rate": 0.019924728802302415,
-    "false_clear_rate_among_cleared": 0.007679870654810024,
-    "false_escalate_rate_among_escalated": 0.034752814488497305,
-    "false_clear_rate_overall": 0.0031666666666666666,
-    "false_escalate_rate_overall": 0.011833333333333333
-  },
+  "met_error_target": true,
   "validation_sweep": [
     {
       "low_threshold": 0.05,

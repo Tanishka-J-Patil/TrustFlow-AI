@@ -28,7 +28,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from trustflow.preprocessing import DEMO_NUMERIC_COLS as NUMERIC_COLS, preprocess_demo_df
-from trustflow.routing import apply_calibrator_probs
+from trustflow.routing import apply_calibrator_probs, select_thresholds_or_human_review
 
 load_dotenv()
 
@@ -203,14 +203,11 @@ def run_pipeline():
                 "error_rate": float(error_rate)
             })
 
-    # Pick a conservative threshold that has < 2% error rate and maximizes automation rate
-    safe_thresholds = [s for s in sweep_results if s["error_rate"] < 0.02]
-    if safe_thresholds:
-        best_threshold = max(safe_thresholds, key=lambda x: x["automation_rate"])
-    else:
-        best_threshold = max(sweep_results, key=lambda x: x["automation_rate"]) # fallback
-
-    print("Selected Thresholds:", best_threshold)
+    # Pick thresholds meeting <= 2% error cap; otherwise route everything to HUMAN_REVIEW (0.0, 1.0)
+    low_t, high_t, best_threshold, met_cap = select_thresholds_or_human_review(
+        sweep_results, max_error_rate=0.02
+    )
+    print(f"Selected Thresholds (met_cap={met_cap}):", best_threshold)
 
     # Feature importances
     if best_model_name == "XGBoost":
@@ -223,7 +220,7 @@ def run_pipeline():
         feat_importances = {X_train_rf.columns[i]: float(importances[i]) for i in range(len(importances))}
 
     best_metrics["feature_importances"] = feat_importances
-    best_metrics["evaluated_at"] = datetime.datetime.utcnow().isoformat()
+    best_metrics["evaluated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
 
     # Save models and artifacts
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -238,8 +235,9 @@ def run_pipeline():
             "best_model_name": best_model_name,
             "calibrator_method": demo_cal_method,
             "expected_columns": expected_cols,
-            "low_threshold": best_threshold["low_threshold"],
-            "high_threshold": best_threshold["high_threshold"]
+            "low_threshold": low_t,
+            "high_threshold": high_t,
+            "met_error_target": met_cap,
         }, f)
 
     with open(os.path.join(base_dir, "metrics.json"), "w") as f:
@@ -248,7 +246,9 @@ def run_pipeline():
             "rf": rf_metrics,
             "xgb_unbalanced": xgb_unbal_metrics,
             "rf_unbalanced": rf_unbal_metrics,
-            "sweep_results": sweep_results
+            "sweep_results": sweep_results,
+            "selected_thresholds": best_threshold,
+            "met_error_target": met_cap,
         }, f)
 
     print("Models and metrics saved locally.")
@@ -259,17 +259,19 @@ def run_pipeline():
         try:
             client = MongoClient(mongo_uri)
             db = client.trustflow
-            db.model_metrics.insert_one(xgb_metrics)
-            db.model_metrics.insert_one(rf_metrics)
+            db.model_metrics.insert_one(dict(xgb_metrics))
+            db.model_metrics.insert_one(dict(rf_metrics))
 
             db.settings.update_one(
-                {},
+                {"dataset": "demo"},
                 {"$set": {
-                    "low_threshold": best_threshold["low_threshold"],
-                    "high_threshold": best_threshold["high_threshold"]
+                    "dataset": "demo",
+                    "low_threshold": low_t,
+                    "high_threshold": high_t,
                 }},
-                upsert=True
+                upsert=True,
             )
+            client.close()
             print("Metrics written to MongoDB.")
         except Exception as e:
             print("Failed to write to MongoDB:", e)

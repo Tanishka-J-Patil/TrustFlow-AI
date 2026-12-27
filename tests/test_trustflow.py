@@ -20,7 +20,7 @@ if ROOT_DIR not in sys.path:
 import main
 from trustflow.preprocessing import preprocess_demo_df, transform_unsw_df
 from trustflow.rag import RAGEngine, check_explanation_grounding, generate_grounded_explanation
-from trustflow.routing import apply_calibrator_probs, route_probability
+from trustflow.routing import apply_calibrator_probs, route_probability, select_thresholds_or_human_review
 from trustflow.schemas import validate_csv_dataframe
 
 
@@ -69,6 +69,18 @@ class UnitCoreTests(unittest.TestCase):
         self.assertEqual(route_probability(0.50, 0.20, 0.75), ("HUMAN_REVIEW", "Uncertain"))
         self.assertEqual(route_probability(0.75, 0.20, 0.75), ("HUMAN_REVIEW", "Uncertain"))
         self.assertEqual(route_probability(0.90, 0.20, 0.75), ("AUTO_ESCALATE", "Attack"))
+
+    def test_threshold_fallback_sends_all_to_human_review(self):
+        sweep = [
+            {"low_threshold": 0.1, "high_threshold": 0.9, "automation_rate": 0.4, "automated_error_rate": 0.12},
+            {"low_threshold": 0.2, "high_threshold": 0.8, "automation_rate": 0.7, "automated_error_rate": 0.20},
+        ]
+        low_t, high_t, chosen, met = select_thresholds_or_human_review(sweep, max_error_rate=0.02)
+        self.assertFalse(met)
+        self.assertEqual((low_t, high_t), (0.0, 1.0))
+        self.assertEqual(chosen["human_review_rate"], 1.0)
+        for prob in (0.0, 0.01, 0.5, 0.99, 1.0):
+            self.assertEqual(route_probability(prob, low_t, high_t), ("HUMAN_REVIEW", "Uncertain"))
 
     def test_csv_validation_demo_valid_and_invalid_rows(self):
         valid_row = _sample_demo_event()
@@ -206,8 +218,12 @@ class IntegrationAPITests(unittest.TestCase):
         self.assertEqual(r.status_code, 422)
 
     def test_predict_with_llm_failure_still_succeeds_and_persists(self):
-        # Set thresholds to force HUMAN_REVIEW on a mid-range prediction
-        r_set = self.client.put("/settings", json={"low_threshold": 0.05, "high_threshold": 0.95}, headers=self.headers)
+        # Set demo thresholds explicitly to force HUMAN_REVIEW on a mid-range prediction
+        r_set = self.client.put(
+            "/settings",
+            json={"dataset": "demo", "low_threshold": 0.05, "high_threshold": 0.95},
+            headers=self.headers,
+        )
         self.assertEqual(r_set.status_code, 200)
 
         with patch("main.generate_grounded_explanation", return_value=("Explanation unavailable: simulated failure", "unavailable")):
@@ -243,6 +259,27 @@ class IntegrationAPITests(unittest.TestCase):
     def test_settings_validation(self):
         bad = self.client.put("/settings", json={"low_threshold": 0.8, "high_threshold": 0.2}, headers=self.headers)
         self.assertEqual(bad.status_code, 400)
+
+        # Per-dataset settings isolation (unsw_nb15 vs demo)
+        r_u = self.client.put(
+            "/settings",
+            json={"dataset": "unsw_nb15", "low_threshold": 0.18, "high_threshold": 0.82},
+            headers=self.headers,
+        )
+        r_d = self.client.put(
+            "/settings",
+            json={"dataset": "demo", "low_threshold": 0.0, "high_threshold": 1.0},
+            headers=self.headers,
+        )
+        self.assertEqual(r_u.status_code, 200)
+        self.assertEqual(r_d.status_code, 200)
+
+        g_u = self.client.get("/settings?dataset=unsw_nb15", headers=self.headers).json()
+        g_d = self.client.get("/settings?dataset=demo", headers=self.headers).json()
+        self.assertAlmostEqual(g_u["low_threshold"], 0.18)
+        self.assertAlmostEqual(g_u["high_threshold"], 0.82)
+        self.assertAlmostEqual(g_d["low_threshold"], 0.0)
+        self.assertAlmostEqual(g_d["high_threshold"], 1.0)
 
     def test_csv_batch_upload_demo_and_unsw(self):
         # Demo CSV with 1 valid + 1 invalid row

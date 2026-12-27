@@ -201,13 +201,16 @@ except Exception:
 
 
 def _get_thresholds(dataset: str = "unsw_nb15") -> tuple[float, float]:
-    settings = db.settings.find_one({}) or {}
+    settings = db.settings.find_one({"dataset": dataset})
+    if not settings:
+        # Backward-compat check only if legacy untagged doc exists and dataset is unsw_nb15
+        settings = db.settings.find_one({"dataset": {"$exists": False}}) or {}
     if dataset == "unsw_nb15" and unsw_artifacts.get("available"):
         default_low = unsw_artifacts["low_threshold"]
         default_high = unsw_artifacts["high_threshold"]
     else:
-        default_low = float(demo_params.get("low_threshold", 0.20))
-        default_high = float(demo_params.get("high_threshold", 0.80))
+        default_low = float(demo_params.get("low_threshold", 0.0))
+        default_high = float(demo_params.get("high_threshold", 1.0))
     low_t = float(settings.get("low_threshold", default_low))
     high_t = float(settings.get("high_threshold", default_high))
     return low_t, high_t
@@ -601,16 +604,29 @@ def get_evaluation_artifacts(user: str = Depends(get_current_user)):
 
 
 @app.get("/settings")
-def get_settings(user: str = Depends(get_current_user)):
-    settings = db.settings.find_one({}, {"_id": 0})
-    if not settings:
-        low_t, high_t = _get_thresholds("unsw_nb15")
-        return {"low_threshold": low_t, "high_threshold": high_t}
-    return sanitize_json_value(settings)
+def get_settings(
+    dataset: Literal["unsw_nb15", "demo"] = Query("unsw_nb15"),
+    user: str = Depends(get_current_user),
+):
+    low_t, high_t = _get_thresholds(dataset)
+    unsw_low, unsw_high = _get_thresholds("unsw_nb15")
+    demo_low, demo_high = _get_thresholds("demo")
+    return sanitize_json_value({
+        "dataset": dataset,
+        "low_threshold": low_t,
+        "high_threshold": high_t,
+        "thresholds": {
+            "unsw_nb15": {"low_threshold": unsw_low, "high_threshold": unsw_high},
+            "demo": {"low_threshold": demo_low, "high_threshold": demo_high},
+        },
+    })
 
 
 @app.put("/settings")
 def update_settings(settings: dict = Body(...), user: str = Depends(get_current_user)):
+    dataset = settings.get("dataset", "unsw_nb15")
+    if dataset not in ("unsw_nb15", "demo"):
+        raise HTTPException(status_code=400, detail="dataset must be 'unsw_nb15' or 'demo'.")
     if "low_threshold" not in settings or "high_threshold" not in settings:
         raise HTTPException(status_code=400, detail="Both low_threshold and high_threshold are required.")
     try:
@@ -622,11 +638,11 @@ def update_settings(settings: dict = Body(...), user: str = Depends(get_current_
         raise HTTPException(status_code=400, detail="Thresholds must satisfy 0 <= low_threshold < high_threshold <= 1.")
 
     db.settings.update_one(
-        {},
-        {"$set": {"low_threshold": low_t, "high_threshold": high_t}},
+        {"dataset": dataset},
+        {"$set": {"dataset": dataset, "low_threshold": low_t, "high_threshold": high_t}},
         upsert=True,
     )
-    return {"status": "success", "low_threshold": low_t, "high_threshold": high_t}
+    return {"status": "success", "dataset": dataset, "low_threshold": low_t, "high_threshold": high_t}
 
 
 @app.get("/case-history")
